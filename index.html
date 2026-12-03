@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>选品对话 — 界面示意</title>
+<style>
+  @font-face { font-family: "Noto Sans CJK SC"; src: local("Noto Sans CJK SC"), local("NotoSansCJKsc-Regular"); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
+    background: #E8EAED;
+    color: #161616;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  .app {
+    width: 390px;
+    max-width: 100%;
+    margin: 0 auto;
+    background: #F6F7F8;
+    min-height: 100vh;
+    position: relative;
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  header {
+    min-height: 56px;
+    background: #fff;
+    border-bottom: 1px solid #E6E6E6;
+    display: flex;
+    align-items: center;
+    padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+    gap: 8px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .brand { font-size: 15px; font-weight: 700; flex: 1; min-width: 0; }
+  .brand span { font-weight: 400; color: #8A8A8A; margin-left: 8px; font-size: 12px; }
+  .demo-tag {
+    flex-shrink: 0;
+    font-size: 11px;
+    color: #6B6B6B;
+    border: 1px solid #D0D0D0;
+    border-radius: 999px;
+    padding: 3px 8px;
+    background: #fff;
+    white-space: nowrap;
+  }
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* ===== Shared components ===== */
+  .row { display: flex; margin-bottom: 16px; }
+  .row.user { justify-content: flex-end; }
+  .avatar {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: #161616; color: #fff;
+    font-size: 11px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    margin-right: 8px; flex-shrink: 0; margin-top: 2px;
+  }
+  .bubble.user {
+    max-width: 85%;
+    background: #161616; color: #fff;
+    border-radius: 16px 16px 4px 16px;
+    padding: 10px 12px; font-size: 13px; line-height: 1.5;
+    word-break: break-word;
+  }
+  .assistant-block { flex: 1; min-width: 0; }
+  .assistant-text {
+    font-size: 13px; line-height: 1.6; color: #222;
+    margin: 2px 0 12px;
+    word-break: break-word;
+  }
+  .btn {
+    height: 44px;
+    border-radius: 8px;
+    font: 700 13px "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn:active, .btn-select:active { opacity: 0.75; }
+  .badge.wait {
+    background: #fff; color: #161616; border: 1px solid #161616;
+  }
+  .badge.done {
+    background: #161616; color: #fff;
+  }
+
+  /* ===== Select Screen ===== */
+  #screen-select .thread { padding: 16px 16px 24px; }
+  .cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .card {
+    background: #fff;
+    border: 1px solid #E4E4E4;
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 1px 3px rgba(0,0,0,.05);
+  }
+  .photo {
+    height: 90px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    border-bottom: 1px solid #EFEFEF;
+  }
+  .photo svg { width: 50px; height: 50px; }
+  .photo .label {
+    position: absolute; left: 8px; top: 8px;
+    font-size: 10px; color: #6B6B6B;
+    background: rgba(255,255,255,.9);
+    border-radius: 4px; padding: 2px 6px;
+  }
+  .body {
+    padding: 8px 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+  }
+  .brand-kicker {
+    font-size: 11px;
+    color: #6B6B6B;
+    line-height: 1.3;
+    word-break: break-word;
+  }
+  .name { font-size: 13px; font-weight: 700; word-break: break-word; line-height: 1.35; }
+  .price { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
+  table.pick { width: 100%; border-collapse: collapse; font-size: 11px; }
+  table.pick td { padding: 4px 0; border-top: 1px solid #F0F0F0; vertical-align: top; word-break: break-word; }
+  table.pick td.k { width: 32%; color: #8A8A8A; }
+  table.pick td.v { color: #161616; }
+  .claim { background: #F7F7F7; border-radius: 6px; padding: 6px; }
+  .claim h4 { font-size: 11px; font-weight: 700; color: #6B6B6B; margin-bottom: 2px; }
+  .claim p { font-size: 11px; line-height: 1.45; color: #6B6B6B; word-break: break-word; }
+  .claim .src {
+    margin-top: 4px;
+    font-size: 8px;
+    line-height: 1.4;
+    color: #8A8A8A;
+  }
+  .btn-select {
+    margin-top: auto;
+    width: 100%;
+    background: #161616;
+    color: #fff;
+    border: 0;
+  }
+  .btn-select.ghost {
+    background: #fff;
+    color: #161616;
+    border: 1px solid #161616;
+  }
+  .btn-select:active { opacity: 0.75; }
+  .spec-panel {
+    margin-top: 12px;
+    background: #fff;
+    border: 1px solid #E4E4E4;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0,0,0,.05);
+  }
+  .spec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 44px;
+    padding: 10px 12px;
+  }
+  .spec-head h3 { font-size: 13px; font-weight: 700; }
+  .spec-toggle {
+    flex-shrink: 0;
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid #161616;
+    background: #fff;
+    color: #161616;
+    font: 700 11px "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
+    cursor: pointer;
+  }
+  .spec-body { display: none; border-top: 1px solid #EFEFEF; }
+  .spec-panel.open .spec-body { display: block; }
+  .spec-intro {
+    padding: 10px 12px 8px;
+    font-size: 11px;
+    line-height: 1.5;
+    color: #6B6B6B;
+  }
+  table.compare {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+  }
+  table.compare th,
+  table.compare td {
+    padding: 8px 10px;
+    text-align: left;
+    vertical-align: top;
+    word-break: break-word;
+  }
+  table.compare thead th {
+    background: #F7F7F7;
+    border-bottom: 1px solid #E8E8E8;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+  table.compare thead th.k { background: #F7F7F7; }
+  table.compare tbody td { border-bottom: 1px solid #F0F0F0; }
+  table.compare tbody tr:last-child td { border-bottom: 0; }
+  table.compare td.k, table.compare th.k {
+    width: 27%;
+    color: #8A8A8A;
+    font-weight: 400;
+  }
+  table.compare th.k { font-weight: 400; }
+  table.compare tbody td.v { color: #161616; }
+  .spec-foot {
+    padding: 8px 12px 12px;
+    display: flex;
+    justify-content: flex-end;
+  }
+  .spec-foot button {
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid #D0D0D0;
+    background: #fff;
+    color: #161616;
+    font: 700 11px "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
+    cursor: pointer;
+  }
+  .verify-entry[hidden] { display: none !important; }
+  .verify-entry {
+    margin-top: 10px;
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: none;
+    border: 0;
+    padding: 6px 2px;
+    font: 400 12px "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
+    color: #161616;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+  .verify-panel {
+    display: none;
+    margin-top: 8px;
+    background: #fff;
+    border: 1px solid #E4E4E4;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0,0,0,.05);
+  }
+  .verify-panel.open { display: block; }
+  .verify-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 44px;
+    padding: 10px 12px;
+    border-bottom: 1px solid #EFEFEF;
+  }
+  .verify-head h3 { font-size: 13px; font-weight: 700; }
+  .verify-head button {
+    flex-shrink: 0;
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid #D0D0D0;
+    background: #fff;
+    color: #161616;
+    font: 700 11px "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
+    cursor: pointer;
+  }
+  .verify-disclaimer {
+    margin: 10px 12px 0;
+    background: #F7F7F7;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 11px;
+    line-height: 1.5;
+    color: #6B6B6B;
+  }
+  .verify-item {
+    padding: 12px;
+    border-top: 1px solid #F0F0F0;
+  }
+  .verify-item:first-of-type { border-top: 0; }
+  .verify-item h4 {
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    line-height: 1.35;
+  }
+  .verify-item .sub {
+    font-size: 11px;
+    font-weight: 700;
+    color: #161616;
+    margin: 0 0 4px;
+  }
+  .verify-item p {
+    font-size: 11px;
+    line-height: 1.55;
+    color: #222;
+    word-break: break-word;
+    margin-bottom: 8px;
+  }
+  .verify-item p:last-child { margin-bottom: 0; }
+  .verify-item p.mute { color: #6B6B6B; }
+
+  table.report { width: 100%; border-collapse: collapse; font-size: 11px; margin: 0 0 8px; }
+  table.report td { padding: 4px 0; border-top: 1px solid #F0F0F0; vertical-align: top; }
+  table.report tr:first-child td { border-top: 1px solid #F0F0F0; }
+  table.report td.k { width: 40%; color: #8A8A8A; }
+  table.report td.v { color: #161616; letter-spacing: 0.02em; }
+
+  /* ===== Confirm Screen ===== */
+  #screen-confirm .thread { padding: 16px 16px 24px; }
+  #screen-confirm .sheet {
+    background: #fff;
+    border: 1px solid #E4E4E4;
+    border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.06);
+    overflow: hidden;
+  }
+  #screen-confirm .sheet h2 {
+    font-size: 16px;
+    padding: 14px 16px;
+    border-bottom: 1px solid #EFEFEF;
+  }
+  #screen-confirm .item {
+    display: flex; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #F2F2F2;
+  }
+  #screen-confirm .thumb {
+    width: 56px; height: 56px; border-radius: 8px; background: #EDEDE6;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    border: 1px solid #E8E8E8;
+  }
+  #screen-confirm .item h3 { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+  #screen-confirm .badge {
+    font-size: 10px; font-weight: 700; border-radius: 4px; padding: 2px 6px;
+  }
+  #screen-confirm .badge.done { background: #161616; color: #fff; }
+  #screen-confirm .badge.wait { background: #fff; color: #161616; border: 1px solid #161616; }
+  #screen-confirm .meta { font-size: 11px; color: #6B6B6B; margin-top: 4px; line-height: 1.4; word-break: break-word; }
+  #screen-confirm table.bill { width: 100%; border-collapse: collapse; font-size: 12px; }
+  #screen-confirm table.bill td { padding: 8px 16px; }
+  #screen-confirm table.bill td.k { color: #6B6B6B; }
+  #screen-confirm table.bill td.v { text-align: right; }
+  #screen-confirm table.bill tr.total td { border-top: 1px solid #EFEFEF; font-weight: 700; font-size: 14px; padding-top: 10px; }
+  #screen-confirm .warn {
+    margin: 0 16px 12px;
+    background: #F7F7F7;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 11px;
+    color: #555;
+    line-height: 1.5;
+  }
+  #screen-confirm .actions { display: flex; gap: 8px; padding: 0 16px 16px; }
+  #screen-confirm .btn { flex: 1; }
+  #screen-confirm .btn.back { background: #fff; border: 1px solid #161616; color: #161616; }
+  #screen-confirm .btn.ok { background: #161616; border: 0; color: #fff; }
+
+  /* ===== Pay / Order / Ship Screens ===== */
+  #screen-pay .page, #screen-order .page, #screen-ship .page {
+    padding: 16px 16px 32px;
+  }
+  #screen-pay .sheet, #screen-order .sheet, #screen-ship .sheet {
+    background: #fff;
+    border: 1px solid #E4E4E4;
+    border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.06);
+    overflow: hidden;
+  }
+  #screen-pay .sheet h2, #screen-order .sheet h2, #screen-ship .sheet h2 {
+    font-size: 18px;
+    padding: 18px 16px 0;
+  }
+  #screen-pay .lead, #screen-order .lead, #screen-ship .lead {
+    padding: 10px 16px 16px;
+    font-size: 14px;
+    line-height: 1.7;
+    color: #222;
+  }
+  #screen-pay .item, #screen-order .item, #screen-ship .item {
+    display: flex;
+    gap: 12px;
+    padding: 16px;
+    border-top: 1px solid #EFEFEF;
+  }
+  #screen-pay .thumb, #screen-order .thumb, #screen-ship .thumb {
+    width: 64px;
+    height: 64px;
+    border-radius: 10px;
+    background: #EDEDE6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border: 1px solid #E8E8E8;
+  }
+  #screen-pay .item h3, #screen-order .item h3, #screen-ship .item h3 {
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  #screen-pay .badge, #screen-order .badge, #screen-ship .badge {
+    font-size: 12px;
+    font-weight: 700;
+    border-radius: 6px;
+    padding: 3px 8px;
+  }
+  #screen-pay .badge.done, #screen-order .badge.done, #screen-ship .badge.done {
+    background: #161616;
+    color: #fff;
+  }
+  #screen-pay .badge.wait, #screen-order .badge.wait, #screen-ship .badge.wait {
+    background: #fff;
+    color: #161616;
+    border: 1px solid #161616;
+  }
+  #screen-pay .meta, #screen-order .meta, #screen-ship .meta {
+    font-size: 12px;
+    color: #6B6B6B;
+    margin-top: 6px;
+    line-height: 1.55;
+    word-break: break-word;
+  }
+  #screen-pay table.rows, #screen-order table.rows, #screen-ship table.rows {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  #screen-pay table.rows td, #screen-order table.rows td, #screen-ship table.rows td {
+    padding: 10px 16px;
+  }
+  #screen-pay table.rows td.k, #screen-order table.rows td.k, #screen-ship table.rows td.k {
+    color: #6B6B6B;
+  }
+  #screen-pay table.rows td.v, #screen-order table.rows td.v, #screen-ship table.rows td.v {
+    text-align: right;
+    color: #161616;
+    word-break: break-word;
+  }
+  #screen-pay table.rows tr.total td, #screen-order table.rows tr.total td, #screen-ship table.rows tr.total td {
+    border-top: 1px solid #EFEFEF;
+    font-weight: 700;
+    font-size: 16px;
+    padding-top: 14px;
+  }
+  #screen-pay table.bill td {
+    padding: 10px 16px;
+  }
+  #screen-pay .field-block, #screen-order .field-block, #screen-ship .field-block {
+    border-top: 1px solid #EFEFEF;
+  }
+  #screen-pay .actions, #screen-order .actions, #screen-ship .actions {
+    display: flex;
+    gap: 8px;
+    padding: 16px;
+  }
+  #screen-pay .btn, #screen-order .btn, #screen-ship .btn {
+    flex: 1;
+    height: 44px;
+    border-radius: 10px;
+    font: 700 15px "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #screen-pay .btn.back, #screen-order .btn.back, #screen-ship .btn.back {
+    background: #fff;
+    border: 1px solid #161616;
+    color: #161616;
+  }
+  #screen-pay .btn.ok, #screen-order .btn.ok, #screen-ship .btn.ok {
+    background: #161616;
+    border: 0;
+    color: #fff;
+  }
+  #screen-pay .btn.solo, #screen-order .btn.solo, #screen-ship .btn.solo {
+    width: 100%;
+    flex: none;
+  }
+  #screen-confirm .btn { font-size: 15px; border-radius: 10px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">给Ai逛的超市 <span id="headerSubtitle">购物对话</span></div>
+    <div class="demo-tag">界面示意，非真实商品</div>
+  </header>
+
+  <!-- SELECT SCREEN -->
+  <section id="screen-select" class="screen active">
+    <div class="thread">
+      <div class="row user">
+        <div class="bubble user">帮我找厨房清洁布，要能吸油、可以反复用的。先给我能比较的两款就行。</div>
+      </div>
+      <div class="row">
+        <div class="avatar">Ai</div>
+        <div class="assistant-block">
+          <div class="assistant-text">按你说的能吸油、可以反复用，先给你两款并排看。卡片上是挑选时要用的商品信息，以及商家自己说的产品特点。更细的产品参数和检测结果默认收着，想看再展开。</div>
+
+          <div class="cards">
+            <article class="card">
+              <div class="photo" style="background:#EDEDE6;">
+                <span class="label">主图示意</span>
+                <svg viewBox="0 0 100 100" fill="none" stroke="#222" stroke-width="1.6">
+                  <path d="M22 70 L40 18 L82 24 L78 82 L24 80 Z"/>
+                  <path d="M40 18 L44 80"/>
+                </svg>
+              </div>
+              <div class="body">
+                <div class="brand-kicker">示意品牌甲</div>
+                <div class="name">超细纤维清洁布</div>
+                <div class="price">¥24.80</div>
+                <table class="pick">
+                  <tr><td class="k">品牌</td><td class="v">示意品牌甲</td></tr>
+                  <tr><td class="k">品名</td><td class="v">超细纤维清洁布</td></tr>
+                  <tr><td class="k">数量</td><td class="v">5片/袋</td></tr>
+                  <tr><td class="k">规格</td><td class="v">30 × 30 cm</td></tr>
+                </table>
+                <div class="claim">
+                  <h4>产品特点</h4>
+                  <p>吸水快，可重复使用约 100 次；适用于厨房油污清洁。</p>
+                  <p class="src">示意商家所述，未经核验。不是品牌官方说明，也不是检测结果。</p>
+                </div>
+                <button class="btn btn-select" type="button" data-product="A">选这件，去确认</button>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="photo" style="background:#E8ECE9;">
+                <span class="label">主图示意</span>
+                <svg viewBox="0 0 100 100" fill="none" stroke="#222" stroke-width="1.6">
+                  <rect x="20" y="28" width="60" height="48" rx="2"/>
+                  <path d="M20 40 H80"/>
+                  <path d="M28 52 H54"/>
+                </svg>
+              </div>
+              <div class="body">
+                <div class="brand-kicker">示意品牌乙</div>
+                <div class="name">干态木浆棉抹布</div>
+                <div class="price">¥19.90</div>
+                <table class="pick">
+                  <tr><td class="k">品牌</td><td class="v">示意品牌乙</td></tr>
+                  <tr><td class="k">品名</td><td class="v">干态木浆棉抹布</td></tr>
+                  <tr><td class="k">数量</td><td class="v">5片/袋</td></tr>
+                  <tr><td class="k">规格</td><td class="v">干态 19 × 17.5 × 0.2 cm</td></tr>
+                </table>
+                <div class="claim">
+                  <h4>产品特点</h4>
+                  <p>吸水快，可降解；适用于厨房油污清洁。</p>
+                  <p class="src">示意商家所述，未经核验。不是品牌官方说明，也不是检测结果。</p>
+                </div>
+                <button class="btn btn-select ghost" type="button" data-product="B">选这件，去确认</button>
+              </div>
+            </article>
+          </div>
+
+          <div class="spec-panel" id="specPanel">
+            <div class="spec-head">
+              <h3>详细参数</h3>
+              <button type="button" class="spec-toggle" id="specOpen">展开对比</button>
+            </div>
+            <div class="spec-body" id="specBody">
+              <table class="compare">
+                <thead>
+                  <tr>
+                    <th class="k"></th>
+                    <th>示意品牌甲<br>超细纤维清洁布</th>
+                    <th>示意品牌乙<br>干态木浆棉抹布</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td class="k">材质</td><td class="v">超细纤维</td><td class="v">木浆棉</td></tr>
+                  <tr><td class="k">尺寸</td><td class="v">30 × 30 cm</td><td class="v">干态 19 × 17.5 × 0.2 cm</td></tr>
+                  <tr><td class="k">重量</td><td class="v">约 150 g/袋（5片）</td><td class="v">约 40 g/袋（5片）</td></tr>
+                  <tr><td class="k">面料</td><td class="v">超细纤维绒面，无复合层</td><td class="v">干态木浆棉片，无复合层</td></tr>
+                  <tr><td class="k">湿水后厚度</td><td class="v">约 0.3 cm</td><td class="v">约 0.4 cm</td></tr>
+                  <tr><td class="k">对应执行标准</td><td class="v">GB/T ××××</td><td class="v">GB/T ××××</td></tr>
+                </tbody>
+              </table>
+              <div class="spec-foot">
+                <button type="button" id="specClose">收起</button>
+              </div>
+            </div>
+          </div>
+
+          <button type="button" class="verify-entry" id="verifyOpen">查看检测结果</button>
+
+          <div class="verify-panel" id="verifyPanel">
+            <div class="verify-head">
+              <h3>检测结果</h3>
+              <button type="button" id="verifyClose">收起</button>
+            </div>
+            <p class="verify-disclaimer">以下为界面示意，不是真实检测。</p>
+            <div class="verify-item">
+              <h4>示意品牌甲 · 超细纤维清洁布</h4>
+              <p class="sub">核验结果</p>
+              <p>送检样品的材质与所填信息一致；吸水性能达到对应执行标准要求。</p>
+              <table class="report">
+                <tr><td class="k">检测报告编号</td><td class="v">XXX</td></tr>
+                <tr><td class="k">检测机构</td><td class="v">XXX</td></tr>
+                <tr><td class="k">检测时间</td><td class="v">XXX</td></tr>
+              </table>
+              <p class="mute">重量、面料、湿水后厚度、尺寸本次没有检测；这些填写的是示意商品信息，不是检测结果。</p>
+              <p class="mute">长期反复使用后的耐用次数，本次未测。</p>
+            </div>
+            <div class="verify-item">
+              <h4>示意品牌乙 · 干态木浆棉抹布</h4>
+              <p>该商品为新商品，待检验。信息审核已通过，不等于已经抽检。抽检结果尚未出具，实际性能与商家所说是否一致，目前不知道。</p>
+              <table class="report">
+                <tr><td class="k">检测报告编号</td><td class="v">尚未出具</td></tr>
+                <tr><td class="k">检测机构</td><td class="v">尚未出具</td></tr>
+                <tr><td class="k">检测时间</td><td class="v">尚未出具</td></tr>
+              </table>
+              <p class="mute">卡片和参数里的材质、尺寸、面料、湿水后厚度、重量均为示意商品信息，不是检测结果。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONFIRM SCREEN -->
+  <section id="screen-confirm" class="screen">
+    <div class="thread">
+      <div class="row user">
+        <div class="bubble user" id="confirmUserBubble">先选左边这件，甲。</div>
+      </div>
+      <div class="row">
+        <div class="avatar">Ai</div>
+        <div>
+          <div class="assistant-text">请确认这一单的规格、卖家、价格、运费和总额。你确认后才会提交，我不会自行下单。</div>
+          <div class="sheet">
+            <h2>请确认后下单</h2>
+            <div class="item">
+              <div class="thumb" id="confirmThumb">
+                <svg width="40" height="40" viewBox="0 0 100 100" fill="none" stroke="#222" stroke-width="1.6">
+                  <path d="M22 70 L40 18 L82 24 L78 82 L24 80 Z"/>
+                  <path d="M40 18 L44 80"/>
+                </svg>
+              </div>
+              <div>
+                <h3 id="confirmItemName">示意·厨房清洁布 甲</h3>
+                <span class="badge done" id="confirmBadge">核验结果已出具</span>
+                <div class="meta" id="confirmMeta">规格：30 × 40 cm，180 g/m²，超细纤维<br>卖家：示意商家 A</div>
+              </div>
+            </div>
+            <table class="bill">
+              <tr><td class="k">商品价格</td><td class="v" id="confirmPrice">¥24.80</td></tr>
+              <tr><td class="k">运费</td><td class="v" id="confirmShipping">¥6.00</td></tr>
+              <tr><td class="k">数量</td><td class="v" id="confirmQty">1</td></tr>
+              <tr class="total"><td class="k">应付总额</td><td class="v" id="confirmTotal">¥30.80</td></tr>
+            </table>
+            <div class="warn" id="confirmWarn"></div>
+            <div class="actions">
+              <button class="btn back" id="btnBackSelect">返回修改</button>
+              <button class="btn ok" id="btnConfirmOrder">确认下单</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PAY SCREEN -->
+  <section id="screen-pay" class="screen">
+    <div class="page">
+      <div class="sheet">
+        <h2>付款</h2>
+        <p class="lead">这是付款界面示意，不会真实扣款。</p>
+        <div class="item">
+          <div class="thumb" id="payThumb">
+            <svg width="36" height="36" viewBox="0 0 100 100" fill="none" stroke="#222" stroke-width="1.6">
+              <path d="M22 70 L40 18 L82 24 L78 82 L24 80 Z"/>
+              <path d="M40 18 L44 80"/>
+            </svg>
+          </div>
+          <div>
+            <h3 id="payItemName">示意·厨房清洁布 甲</h3>
+            <span class="badge done" id="payBadge">核验结果已出具</span>
+            <div class="meta" id="payMeta">规格：30 × 40 cm，180 g/m²，超细纤维<br>卖家：示意商家 A</div>
+          </div>
+        </div>
+        <table class="rows bill">
+          <tr><td class="k">商品价格</td><td class="v" id="payPrice">¥24.80</td></tr>
+          <tr><td class="k">运费</td><td class="v" id="payShipping">¥6.00</td></tr>
+          <tr><td class="k">数量</td><td class="v" id="payQty">1</td></tr>
+          <tr class="total"><td class="k">应付总额</td><td class="v" id="payTotal">¥30.80</td></tr>
+        </table>
+        <div class="field-block">
+          <table class="rows">
+            <tr><td class="k">付款方式</td><td class="v">示意付款方式</td></tr>
+          </table>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn back" id="btnBackConfirm">返回确认页</button>
+          <button type="button" class="btn ok" id="btnGoOrder">确认付款</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ORDER SCREEN -->
+  <section id="screen-order" class="screen">
+    <div class="page">
+      <div class="sheet">
+        <h2>下单成功</h2>
+        <p class="lead">这是下单界面示意，不会向商家下达真实订单。</p>
+        <div class="item">
+          <div class="thumb" id="orderThumb">
+            <svg width="36" height="36" viewBox="0 0 100 100" fill="none" stroke="#222" stroke-width="1.6">
+              <path d="M22 70 L40 18 L82 24 L78 82 L24 80 Z"/>
+              <path d="M40 18 L44 80"/>
+            </svg>
+          </div>
+          <div>
+            <h3 id="orderItemName">示意·厨房清洁布 甲</h3>
+            <span class="badge done" id="orderBadge">核验结果已出具</span>
+            <div class="meta" id="orderMeta">规格：30 × 40 cm，180 g/m²，超细纤维<br>卖家：示意商家 A</div>
+          </div>
+        </div>
+        <table class="rows">
+          <tr class="total"><td class="k">应付总额</td><td class="v" id="orderTotal">¥30.80</td></tr>
+        </table>
+        <div class="field-block">
+          <table class="rows">
+            <tr><td class="k">订单号</td><td class="v">XXX</td></tr>
+            <tr><td class="k">下单时间</td><td class="v">XXX</td></tr>
+            <tr><td class="k">收货信息</td><td class="v">XXX（示意）</td></tr>
+          </table>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn ok solo" id="btnGoShip">查看物流示意</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SHIP SCREEN -->
+  <section id="screen-ship" class="screen">
+    <div class="page">
+      <div class="sheet">
+        <h2>物流</h2>
+        <p class="lead">这是物流界面示意，没有接入真实物流，状态不是真的。</p>
+        <div class="item">
+          <div class="thumb" id="shipThumb">
+            <svg width="36" height="36" viewBox="0 0 100 100" fill="none" stroke="#222" stroke-width="1.6">
+              <path d="M22 70 L40 18 L82 24 L78 82 L24 80 Z"/>
+              <path d="M40 18 L44 80"/>
+            </svg>
+          </div>
+          <div>
+            <h3 id="shipItemName">示意·厨房清洁布 甲</h3>
+            <span class="badge done" id="shipBadge">核验结果已出具</span>
+            <div class="meta" id="shipMeta">规格：30 × 40 cm，180 g/m²，超细纤维<br>卖家：示意商家 A</div>
+          </div>
+        </div>
+        <div class="field-block">
+          <table class="rows">
+            <tr><td class="k">运单号</td><td class="v">XXX</td></tr>
+            <tr><td class="k">快递公司</td><td class="v">XXX</td></tr>
+            <tr><td class="k">发货时间</td><td class="v">XXX</td></tr>
+            <tr><td class="k">物流状态</td><td class="v">XXX</td></tr>
+          </table>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn back solo" id="btnBackOrder">查看订单</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  const productData = {
+    A: {
+      name: '示意·厨房清洁布 甲',
+      badgeText: '核验结果已出具',
+      badgeWait: false,
+      specs: '规格：30 × 40 cm，180 g/m²，超细纤维',
+      seller: '卖家：示意商家 A',
+      price: '¥24.80',
+      shipping: '¥6.00',
+      quantity: '1',
+      total: '¥30.80',
+      userBubble: '先选左边这件，甲。',
+      warn: '',
+      svg40: '<svg width="40" height="40" viewBox="0 0 100 100" fill="none" stroke="#222" stroke-width="1.6"><path d="M22 70 L40 18 L82 24 L78 82 L24 80 Z"/><path d="M40 18 L44 80"/></svg>',
+      svg36: '<svg width="36" height="36" viewBox="0 0 100 100" fill="none" stroke="#222" stroke-width="1.6"><path d="M22 70 L40 18 L82 24 L78 82 L24 80 Z"/><path d="M40 18 L44 80"/></svg>'
+    },
+    B: {
+      name: '示意·厨房清洁布 乙',
+      badgeText: '新商品，待检验',
+      badgeWait: true,
+      specs: '规格：30 × 40 cm，150 g/m²，木浆复合纤维',
+      seller: '卖家：示意商家 B',
+      price: '¥19.90',
+      shipping: '¥6.00',
+      quantity: '1',
+      total: '¥25.90',
+      userBubble: '先选右边这件，乙。',
+      warn: '该商品为新商品，待检验。信息审核已通过，不等于已经抽检。',
+      svg40: '<svg width="40" height="40" viewBox="0 0 100 100" fill="none" stroke="#222" stroke-width="1.6"><rect x="20" y="28" width="60" height="48" rx="2"/><path d="M20 40 H80"/><path d="M28 52 H54"/></svg>',
+      svg36: '<svg width="36" height="36" viewBox="0 0 100 100" fill="none" stroke="#222" stroke-width="1.6"><rect x="20" y="28" width="60" height="48" rx="2"/><path d="M20 40 H80"/><path d="M28 52 H54"/></svg>'
+    }
+  };
+
+  function readSelected() {
+    try { return sessionStorage.getItem('selectedProduct') || 'A'; }
+    catch (e) { return 'A'; }
+  }
+  function writeSelected(id) {
+    try { sessionStorage.setItem('selectedProduct', id); } catch (e) {}
+  }
+  let selectedProduct = readSelected();
+
+  function render() {
+    let hash = location.hash.replace('#', '');
+    if (!['select', 'confirm', 'pay', 'order', 'ship'].includes(hash)) hash = 'select';
+
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('screen-' + hash).classList.add('active');
+
+    const subtitles = { select: '购物对话', confirm: '确认下单', pay: '付款', order: '下单成功', ship: '物流' };
+    document.getElementById('headerSubtitle').textContent = subtitles[hash];
+
+    const titles = {
+      select: '选品对话 — 界面示意',
+      confirm: '下单确认 — 界面示意',
+      pay: '付款 — 界面示意',
+      order: '下单成功 — 界面示意',
+      ship: '物流 — 界面示意'
+    };
+    document.title = titles[hash];
+
+    if (hash === 'confirm' || hash === 'pay' || hash === 'order' || hash === 'ship') {
+      const data = productData[selectedProduct] || productData.A;
+      if (hash === 'confirm') {
+        document.getElementById('confirmUserBubble').textContent = data.userBubble;
+        document.getElementById('confirmItemName').textContent = data.name;
+        const badge = document.getElementById('confirmBadge');
+        badge.textContent = data.badgeText;
+        badge.className = 'badge ' + (data.badgeWait ? 'wait' : 'done');
+        document.getElementById('confirmMeta').innerHTML = data.specs + '<br>' + data.seller;
+        document.getElementById('confirmPrice').textContent = data.price;
+        document.getElementById('confirmShipping').textContent = data.shipping;
+        document.getElementById('confirmQty').textContent = data.quantity;
+        document.getElementById('confirmTotal').textContent = data.total;
+        document.getElementById('confirmWarn').textContent = data.warn;
+        document.getElementById('confirmWarn').hidden = !data.warn;
+        document.getElementById('confirmThumb').innerHTML = data.svg40;
+      } else if (hash === 'pay') {
+        document.getElementById('payItemName').textContent = data.name;
+        const badge = document.getElementById('payBadge');
+        badge.textContent = data.badgeText;
+        badge.className = 'badge ' + (data.badgeWait ? 'wait' : 'done');
+        document.getElementById('payMeta').innerHTML = data.specs + '<br>' + data.seller;
+        document.getElementById('payPrice').textContent = data.price;
+        document.getElementById('payShipping').textContent = data.shipping;
+        document.getElementById('payQty').textContent = data.quantity;
+        document.getElementById('payTotal').textContent = data.total;
+        document.getElementById('payThumb').innerHTML = data.svg36;
+      } else if (hash === 'order') {
+        document.getElementById('orderItemName').textContent = data.name;
+        const badge = document.getElementById('orderBadge');
+        badge.textContent = data.badgeText;
+        badge.className = 'badge ' + (data.badgeWait ? 'wait' : 'done');
+        document.getElementById('orderMeta').innerHTML = data.specs + '<br>' + data.seller;
+        document.getElementById('orderTotal').textContent = data.total;
+        document.getElementById('orderThumb').innerHTML = data.svg36;
+      } else if (hash === 'ship') {
+        document.getElementById('shipItemName').textContent = data.name;
+        const badge = document.getElementById('shipBadge');
+        badge.textContent = data.badgeText;
+        badge.className = 'badge ' + (data.badgeWait ? 'wait' : 'done');
+        document.getElementById('shipMeta').innerHTML = data.specs + '<br>' + data.seller;
+        document.getElementById('shipThumb').innerHTML = data.svg36;
+      }
+    }
+  }
+
+  document.addEventListener('click', function(e) {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+
+    if (btn.classList.contains('btn-select')) {
+      selectedProduct = btn.dataset.product || 'A';
+      writeSelected(selectedProduct);
+      location.hash = '#confirm';
+    } else if (btn.id === 'btnBackSelect') {
+      location.hash = '#select';
+    } else if (btn.id === 'btnConfirmOrder') {
+      location.hash = '#pay';
+    } else if (btn.id === 'btnBackConfirm') {
+      location.hash = '#confirm';
+    } else if (btn.id === 'btnGoOrder') {
+      location.hash = '#order';
+    } else if (btn.id === 'btnGoShip') {
+      location.hash = '#ship';
+    } else if (btn.id === 'btnBackOrder') {
+      location.hash = '#order';
+    }
+  });
+
+  window.addEventListener('hashchange', render);
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', render);
+  } else {
+    render();
+  }
+</script>
+<script>
+(function () {
+  var specPanel = document.getElementById('specPanel');
+  var specOpen = document.getElementById('specOpen');
+  var specClose = document.getElementById('specClose');
+  var verifyPanel = document.getElementById('verifyPanel');
+  var verifyOpen = document.getElementById('verifyOpen');
+  var verifyClose = document.getElementById('verifyClose');
+
+  if (!specPanel || !specOpen || !specClose || !verifyPanel || !verifyOpen || !verifyClose) return;
+
+  function setSpec(open) {
+    specPanel.classList.toggle('open', open);
+    specOpen.hidden = open;
+  }
+
+  function setVerify(open) {
+    verifyPanel.classList.toggle('open', open);
+    verifyOpen.hidden = open;
+  }
+
+  specOpen.addEventListener('click', function () { setSpec(true); });
+  specClose.addEventListener('click', function () { setSpec(false); });
+  verifyOpen.addEventListener('click', function () { setVerify(true); });
+  verifyClose.addEventListener('click', function () { setVerify(false); });
+})();
+</script>
+
+</body>
+</html>

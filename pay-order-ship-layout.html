@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>付款 / 下单成功 / 物流 — 界面示意</title>
+<style>
+  @font-face { font-family: "Noto Sans CJK SC"; src: local("Noto Sans CJK SC"), local("NotoSansCJKsc-Regular"); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
+    background: #E8EAED;
+    color: #161616;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  .app {
+    width: 390px;
+    max-width: 100%;
+    margin: 0 auto;
+    background: #F6F7F8;
+    min-height: 100vh;
+    position: relative;
+    padding-bottom: 24px;
+  }
+  header {
+    min-height: 56px;
+    background: #fff;
+    border-bottom: 1px solid #E6E6E6;
+    display: flex;
+    align-items: center;
+    padding: 10px 16px;
+    gap: 8px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .brand { font-size: 15px; font-weight: 700; flex: 1; min-width: 0; }
+  .brand span { font-weight: 400; color: #8A8A8A; margin-left: 8px; font-size: 12px; }
+  .demo-tag {
+    flex-shrink: 0;
+    font-size: 11px;
+    color: #6B6B6B;
+    border: 1px solid #D0D0D0;
+    border-radius: 999px;
+    padding: 3px 8px;
+    background: #fff;
+    white-space: nowrap;
+  }
+  .page { padding: 16px 16px 32px; }
+  .sheet {
+    background: #fff;
+    border: 1px solid #E4E4E4;
+    border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.06);
+    overflow: hidden;
+  }
+  .sheet h2 { font-size: 18px; padding: 18px 16px 0; }
+  .lead {
+    padding: 10px 16px 16px;
+    font-size: 14px;
+    line-height: 1.7;
+    color: #222;
+  }
+  .item {
+    display: flex; gap: 12px; padding: 16px;
+    border-top: 1px solid #EFEFEF;
+  }
+  .thumb {
+    width: 64px; height: 64px; border-radius: 10px; background: #EDEDE6;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    border: 1px solid #E8E8E8;
+  }
+  .item h3 { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+  .badge {
+    display: inline-block;
+    font-size: 12px; font-weight: 700; border-radius: 6px; padding: 3px 8px;
+  }
+  .badge.done { background: #161616; color: #fff; }
+  .badge.wait { background: #fff; color: #161616; border: 1px solid #161616; }
+  .meta { font-size: 12px; color: #6B6B6B; margin-top: 6px; line-height: 1.55; word-break: break-word; }
+  table.rows { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.rows td { padding: 10px 16px; }
+  table.rows td.k { color: #6B6B6B; }
+  table.rows td.v { text-align: right; color: #161616; word-break: break-word; }
+  table.rows tr.total td { border-top: 1px solid #EFEFEF; font-weight: 700; font-size: 16px; padding-top: 14px; }
+  table.bill td { padding: 10px 16px; }
+  .field-block { border-top: 1px solid #EFEFEF; }
+  .actions { display: flex; gap: 8px; padding: 16px; }
+  .btn {
+    flex: 1;
+    height: 44px;
+    border-radius: 10px;
+    font: 700 15px "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn.back { background: #fff; border: 1px solid #161616; color: #161616; }
+  .btn.ok { background: #161616; border: 0; color: #fff; }
+  .btn.solo { width: 100%; flex: none; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">给Ai逛的超市 <span id="headerSubtitle">付款</span></div>
+    <div class="demo-tag">界面示意，非真实商品</div>
+  </header>
+
+  <section id="screen-pay" class="screen">
+    <div class="page">
+      <div class="sheet">
+        <h2>付款</h2>
+        <p class="lead">这是付款界面示意，不会真实扣款。</p>
+        <div class="item">
+          <div class="thumb" id="payThumb"></div>
+          <div>
+            <h3 id="payName"></h3>
+            <span class="badge" id="payBadge"></span>
+            <div class="meta" id="payMeta"></div>
+          </div>
+        </div>
+        <table class="rows bill">
+          <tr><td class="k">商品价格</td><td class="v" id="payPrice"></td></tr>
+          <tr><td class="k">运费</td><td class="v" id="payShipping"></td></tr>
+          <tr><td class="k">数量</td><td class="v" id="payQty"></td></tr>
+          <tr class="total"><td class="k">应付总额</td><td class="v" id="payTotal"></td></tr>
+        </table>
+        <div class="field-block">
+          <table class="rows">
+            <tr><td class="k">付款方式</td><td class="v">示意付款方式</td></tr>
+          </table>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn back">返回确认页</button>
+          <button type="button" class="btn ok">确认付款</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="screen-order" class="screen">
+    <div class="page">
+      <div class="sheet">
+        <h2>下单成功</h2>
+        <p class="lead">这是下单界面示意，不会向商家下达真实订单。</p>
+        <div class="item">
+          <div class="thumb" id="orderThumb"></div>
+          <div>
+            <h3 id="orderName"></h3>
+            <span class="badge" id="orderBadge"></span>
+            <div class="meta" id="orderMeta"></div>
+          </div>
+        </div>
+        <table class="rows">
+          <tr class="total"><td class="k">应付总额</td><td class="v" id="orderTotal"></td></tr>
+        </table>
+        <div class="field-block">
+          <table class="rows">
+            <tr><td class="k">订单号</td><td class="v">XXX</td></tr>
+            <tr><td class="k">下单时间</td><td class="v">XXX</td></tr>
+            <tr><td class="k">收货信息</td><td class="v">XXX（示意）</td></tr>
+          </table>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn ok solo">查看物流示意</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="screen-ship" class="screen">
+    <div class="page">
+      <div class="sheet">
+        <h2>物流</h2>
+        <p class="lead">这是物流界面示意，没有接入真实物流，状态不是真的。</p>
+        <div class="item">
+          <div class="thumb" id="shipThumb"></div>
+          <div>
+            <h3 id="shipName"></h3>
+            <span class="badge" id="shipBadge"></span>
+            <div class="meta" id="shipMeta"></div>
+          </div>
+        </div>
+        <div class="field-block">
+          <table class="rows">
+            <tr><td class="k">运单号</td><td class="v">XXX</td></tr>
+            <tr><td class="k">快递公司</td><td class="v">XXX</td></tr>
+            <tr><td class="k">发货时间</td><td class="v">XXX</td></tr>
+            <tr><td class="k">物流状态</td><td class="v">XXX</td></tr>
+          </table>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn back solo">查看订单</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+  const products = {
+    A: {
+      name: '示意·厨房清洁布 甲',
+      badgeText: '核验结果已出具',
+      badgeWait: false,
+      specs: '规格：30 × 40 cm，180 g/m²，超细纤维',
+      seller: '卖家：示意商家 A',
+      price: '¥24.80',
+      shipping: '¥6.00',
+      quantity: '1',
+      total: '¥30.80',
+      svg: '<svg width="36" height="36" viewBox="0 0 100 100" fill="none" stroke="#222" stroke-width="1.6"><path d="M22 70 L40 18 L82 24 L78 82 L24 80 Z"/><path d="M40 18 L44 80"/></svg>'
+    },
+    B: {
+      name: '示意·厨房清洁布 乙',
+      badgeText: '新商品，待检验',
+      badgeWait: true,
+      specs: '规格：30 × 40 cm，150 g/m²，木浆复合纤维',
+      seller: '卖家：示意商家 B',
+      price: '¥19.90',
+      shipping: '¥6.00',
+      quantity: '1',
+      total: '¥25.90',
+      svg: '<svg width="36" height="36" viewBox="0 0 100 100" fill="none" stroke="#222" stroke-width="1.6"><rect x="20" y="28" width="60" height="48" rx="2"/><path d="M20 40 H80"/><path d="M28 52 H54"/></svg>'
+    }
+  };
+  const params = new URLSearchParams(location.search);
+  const page = ['pay', 'order', 'ship'].includes(params.get('page')) ? params.get('page') : 'pay';
+  const sku = params.get('sku') === 'b' || params.get('sku') === 'B' ? 'B' : 'A';
+  const d = products[sku];
+  const subtitles = { pay: '付款', order: '下单成功', ship: '物流' };
+  document.getElementById('headerSubtitle').textContent = subtitles[page];
+  document.title = subtitles[page] + ' — 界面示意';
+  document.getElementById('screen-' + page).classList.add('active');
+
+  function fill(prefix) {
+    document.getElementById(prefix + 'Thumb').innerHTML = d.svg;
+    document.getElementById(prefix + 'Name').textContent = d.name;
+    const badge = document.getElementById(prefix + 'Badge');
+    badge.textContent = d.badgeText;
+    badge.className = 'badge ' + (d.badgeWait ? 'wait' : 'done');
+    document.getElementById(prefix + 'Meta').innerHTML = d.specs + '<br>' + d.seller;
+  }
+  fill('pay'); fill('order'); fill('ship');
+  document.getElementById('payPrice').textContent = d.price;
+  document.getElementById('payShipping').textContent = d.shipping;
+  document.getElementById('payQty').textContent = d.quantity;
+  document.getElementById('payTotal').textContent = d.total;
+  document.getElementById('orderTotal').textContent = d.total;
+</script>
+</body>
+</html>

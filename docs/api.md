@@ -23,6 +23,8 @@ python3 -m backend.server --db data/supermarket.sqlite --host 127.0.0.1 --port 8
 
 商家后台页：`http://127.0.0.1:8080/merchant`。默认令牌是 `local-test-merchant`。商品提报表单把页面字段 `qty`、`spec`、`source`、`size`、`thickness` 分别提交为 `quantity`、`specification`、`source_statement`、`dimensions`、`wet_thickness`，其余字段按 API 原名提交。成功后页面显示返回的商品编号和 `pending` 状态，并重新请求 `GET /api/merchant/products`。列表只显示当前令牌对应商家的商品。401、403、400 以及服务不可用时只显示错误，不显示成功。核验状态、订单列表仍是界面示意。顾客侧静态原型（`index.html`、`select-layout.html` 等）仍然不接这个 API。
 
+平台审核页：`http://127.0.0.1:8080/platform/review`。默认令牌是 `local-test-reviewer`。页面请求 `GET /api/platform/products?status=pending`，点击「通过」后请求 `POST /api/platform/products/{id}/approve`，请求体为 `{}`。成功后显示商品编号和 `approved`，并重新加载待审核列表，该商品不再出现在待审核列表，随后出现在运营选品页。缺少令牌、令牌无法识别、角色不对、重复通过，以及服务不可用时，只显示错误，不显示成功。重复通过时页面显示接口返回的冲突说明，不新增审核记录。本页不提供驳回。根目录 `platform-review-layout.html` 仍是界面示意，不接这个 API。
+
 ## 如何测试
 
 在仓库根目录执行，不访问外部网络：

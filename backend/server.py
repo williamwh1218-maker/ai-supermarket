@@ -13,6 +13,7 @@ import re
 import sys
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from backend.auth import ROLE_MERCHANT, ROLE_OPERATOR, ROLE_REVIEWER, TEST_TOKENS
@@ -29,6 +30,7 @@ from backend.service import (
 )
 
 MAX_BODY_BYTES = 65_536
+OPERATOR_PAGE = Path(__file__).resolve().parent / "static" / "operator-select.html"
 APPROVE_PATH = re.compile(r"^/api/platform/products/(\d+)/approve$")
 SELECT_PATH = re.compile(r"^/api/platform/products/(\d+)/select$")
 MERCHANT_PRODUCT_PATH = re.compile(r"^/api/merchant/products/(\d+)$")
@@ -146,6 +148,12 @@ class Handler(BaseHTTPRequestHandler):
             )
             return
 
+        if path == "/operator/select":
+            if self.command != "GET":
+                raise ApiError(405, "method_not_allowed", "不支持的方法")
+            self._send_html(OPERATOR_PAGE.read_text(encoding="utf-8"))
+            return
+
         raise ApiError(404, "not_found", "接口不存在")
 
     def _merchant_collection(self) -> None:
@@ -218,6 +226,16 @@ class Handler(BaseHTTPRequestHandler):
         raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def _send_html(self, html: str) -> None:
+        raw = html.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(raw)))
         self.end_headers()
         self.wfile.write(raw)

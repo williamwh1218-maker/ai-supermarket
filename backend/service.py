@@ -210,12 +210,21 @@ def list_pending_products(connection: sqlite3.Connection) -> list[dict]:
 def list_approved_products(connection: sqlite3.Connection) -> list[dict]:
     rows = connection.execute(
         """
-        SELECT * FROM products
-        WHERE review_status = 'approved'
-        ORDER BY id ASC
+        SELECT
+            products.*,
+            selections.selected_at AS selected_at
+        FROM products
+        LEFT JOIN selections ON selections.product_id = products.id
+        WHERE products.review_status = 'approved'
+        ORDER BY products.id ASC
         """
     ).fetchall()
-    return [product_dict(row) for row in rows]
+    products = []
+    for row in rows:
+        item = product_dict(row)
+        item["selected_at"] = row["selected_at"]
+        products.append(item)
+    return products
 
 
 def approve_product(

@@ -15,9 +15,11 @@ python3 -m backend.migrate --db data/supermarket.sqlite
 python3 -m backend.server --db data/supermarket.sqlite --host 127.0.0.1 --port 8080
 ```
 
-`backend.server` 启动时也会执行同一套迁移。迁移脚本是 `backend/migrations/001_init.sql`，重复执行不会清空已有数据。
+`backend.server` 启动时也会执行同一套迁移。迁移脚本是 `backend/migrations/001_init.sql`。版本是否已应用、执行建表、写入版本号，这三步在同一个写事务里完成。另一个进程会等到事务提交后再看版本，因此并发初始化不会把同一版本登记两次，失败时也不会留下半张表。重复执行不会清空已有数据。
 
 默认只绑定 `127.0.0.1`。数据库路径可用 `--db` 或环境变量 `SQLITE_PATH`。
+
+运营选品页：`http://127.0.0.1:8080/operator/select`。页面只根据列表里的 `selected_at` 禁用「选品」按钮。顾客侧静态原型（`index.html`、`select-layout.html` 等）仍然不接这个 API。
 
 ## 如何测试
 
@@ -103,6 +105,8 @@ python3 -m unittest discover -s tests -t . -v
 ### `GET /api/products/selection`
 
 只返回 `review_status=approved` 的商品。角色：`platform_operator`。未审核商品不会出现。
+
+每件商品额外带有 `selected_at`。还没选品时为 `null`；已经选品时为 `selections.selected_at`。运营页用这个字段禁用重复选品。服务重启或刷新页面后，重新请求本接口仍能看出哪一件已选。重复点击选品仍由服务端返回 `409`。
 
 ### `POST /api/platform/products/{id}/select`
 

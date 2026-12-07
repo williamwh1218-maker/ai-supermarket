@@ -24,6 +24,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from backend.auth import TEST_TOKENS  # noqa: E402
+from backend.db import apply_migration, connect, init_db  # noqa: E402
 
 MERCHANT = "local-test-merchant"
 MERCHANT_2 = "local-test-merchant-2"
@@ -169,6 +170,22 @@ class ApiServer:
         raise AssertionError(
             f"request failed: {last_error}; stderr={''.join(self.stderr_lines)}"
         )
+
+    def request_text(self, method: str, path: str, token: str | None = None) -> tuple[int, str]:
+        assert self.port is not None
+        headers = {}
+        if token is not None:
+            headers["Authorization"] = f"Bearer {token}"
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}{path}",
+            headers=headers,
+            method=method,
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=5) as response:
+                return response.status, response.read().decode("utf-8")
+        except urllib.error.HTTPError as exc:
+            return exc.code, exc.read().decode("utf-8")
 
     def close(self) -> None:
         if self._closed:
@@ -586,11 +603,80 @@ class ProductLoopTests(unittest.TestCase):
         self.assertEqual(list_status, 200, listed)
         self.assertEqual([item["id"] for item in listed["products"]], [product["id"]])
         self.assertEqual(listed["products"][0]["name"], "重启后仍在")
+        self.assertEqual(
+            listed["products"][0]["selected_at"],
+            selected["selection"]["selected_at"],
+        )
         pending_status, pending = restarted.request(
             "GET", "/api/platform/products?status=pending", REVIEWER
         )
         self.assertEqual(pending_status, 200, pending)
         self.assertEqual(pending["products"], [])
+
+    def test_09_requery_shows_selected_at_and_repeat_select_conflicts(self) -> None:
+        waiting = self.create(name="尚未选品")
+        chosen = self.create(name="准备选品")
+        for product in (waiting, chosen):
+            status, payload = self.server.request(
+                "POST",
+                f"/api/platform/products/{product['id']}/approve",
+                REVIEWER,
+                {},
+            )
+            self.assertEqual(status, 200, payload)
+
+        status, listed = self.server.request("GET", "/api/products/selection", OPERATOR)
+        self.assertEqual(status, 200, listed)
+        by_id = {item["id"]: item for item in listed["products"]}
+        self.assertIsNone(by_id[waiting["id"]]["selected_at"])
+        self.assertIsNone(by_id[chosen["id"]]["selected_at"])
+
+        status, selected = self.server.request(
+            "POST",
+            f"/api/platform/products/{chosen['id']}/select",
+            OPERATOR,
+            {},
+        )
+        self.assertEqual(status, 200, selected)
+        selected_at = selected["selection"]["selected_at"]
+
+        status, again = self.server.request("GET", "/api/products/selection", OPERATOR)
+        self.assertEqual(status, 200, again)
+        by_id = {item["id"]: item for item in again["products"]}
+        self.assertEqual(by_id[chosen["id"]]["selected_at"], selected_at)
+        self.assertIsNone(by_id[waiting["id"]]["selected_at"])
+
+        status, conflict = self.server.request(
+            "POST",
+            f"/api/platform/products/{chosen['id']}/select",
+            OPERATOR,
+            {},
+        )
+        self.assert_error(status, conflict, 409, "already_selected")
+
+        connection = open_db(self.db_path)
+        try:
+            rows = connection.execute(
+                "SELECT selected_at FROM selections WHERE product_id = ?",
+                (chosen["id"],),
+            ).fetchall()
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["selected_at"], selected_at)
+            untouched = connection.execute(
+                "SELECT COUNT(*) FROM selections WHERE product_id = ?",
+                (waiting["id"],),
+            ).fetchone()[0]
+            self.assertEqual(untouched, 0)
+        finally:
+            connection.close()
+
+    def test_10_operator_page_disables_button_from_selected_at(self) -> None:
+        status, html = self.server.request_text("GET", "/operator/select")
+        self.assertEqual(status, 200)
+        self.assertIn("function isAlreadySelected(product)", html)
+        self.assertIn("button.disabled = chosen", html)
+        self.assertNotIn("sessionStorage", html)
+        self.assertNotIn("localStorage", html)
 
     def _counts(self) -> tuple[int, int, int]:
         connection = open_db(self.db_path)
@@ -685,6 +771,118 @@ class SchemaTests(unittest.TestCase):
                     selection_columns,
                     ["id", "product_id", "operator_id", "selected_at"],
                 )
+            finally:
+                connection.close()
+
+    def test_two_connections_initialize_the_same_database(self) -> None:
+        for _ in range(8):
+            with tempfile.TemporaryDirectory() as tmp:
+                db_path = str(Path(tmp) / "concurrent.sqlite")
+                barrier = threading.Barrier(2)
+                errors: list[BaseException] = []
+
+                def run() -> None:
+                    try:
+                        barrier.wait(timeout=5)
+                        init_db(db_path)
+                    except BaseException as exc:  # noqa: BLE001
+                        errors.append(exc)
+
+                threads = [
+                    threading.Thread(target=run),
+                    threading.Thread(target=run),
+                ]
+                for thread in threads:
+                    thread.start()
+                for thread in threads:
+                    thread.join(timeout=15)
+                    self.assertFalse(thread.is_alive())
+                self.assertEqual(errors, [])
+
+                connection = sqlite3.connect(db_path)
+                try:
+                    versions = [
+                        row[0]
+                        for row in connection.execute(
+                            "SELECT version FROM schema_migrations"
+                        )
+                    ]
+                    self.assertEqual(versions, ["001_init"])
+                    names = {
+                        row[0]
+                        for row in connection.execute(
+                            "SELECT name FROM sqlite_master WHERE type = 'table'"
+                        )
+                    }
+                    self.assertTrue(
+                        {"products", "product_reviews", "selections"} <= names
+                    )
+                    columns = [
+                        row[1]
+                        for row in connection.execute("PRAGMA table_info(products)")
+                    ]
+                    self.assertEqual(columns, PRODUCT_COLUMNS)
+                finally:
+                    connection.close()
+
+    def test_failed_migration_rolls_back_partial_schema(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "partial.sqlite"
+            connection = connect(str(db_path))
+            try:
+                with self.assertRaises(sqlite3.OperationalError):
+                    apply_migration(
+                        connection,
+                        "bad",
+                        [
+                            "CREATE TABLE half_done (id INTEGER PRIMARY KEY)",
+                            "INSERT INTO missing_table (id) VALUES (1)",
+                        ],
+                        "2026-01-01T00:00:00Z",
+                    )
+            finally:
+                connection.close()
+
+            connection = sqlite3.connect(db_path)
+            try:
+                names = {
+                    row[0]
+                    for row in connection.execute(
+                        "SELECT name FROM sqlite_master WHERE type = 'table'"
+                    )
+                }
+                self.assertNotIn("half_done", names)
+                if "schema_migrations" in names:
+                    versions = [
+                        row[0]
+                        for row in connection.execute(
+                            "SELECT version FROM schema_migrations"
+                        )
+                    ]
+                    self.assertEqual(versions, [])
+            finally:
+                connection.close()
+
+            init_db(str(db_path))
+            connection = sqlite3.connect(db_path)
+            try:
+                versions = [
+                    row[0]
+                    for row in connection.execute(
+                        "SELECT version FROM schema_migrations ORDER BY version"
+                    )
+                ]
+                self.assertEqual(versions, ["001_init"])
+                names = {
+                    row[0]
+                    for row in connection.execute(
+                        "SELECT name FROM sqlite_master WHERE type = 'table'"
+                    )
+                }
+                self.assertTrue(
+                    {"products", "product_reviews", "selections"} <= names
+                )
+                self.assertNotIn("half_done", names)
             finally:
                 connection.close()
 

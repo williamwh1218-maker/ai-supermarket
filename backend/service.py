@@ -1,4 +1,7 @@
-"""Product submit, review, and selection rules. All writes go to SQLite."""
+"""Product submit, review, selection, and customer catalog rules.
+
+Customer reads do not write. All writes go to SQLite.
+"""
 
 from __future__ import annotations
 
@@ -205,6 +208,44 @@ def list_pending_products(connection: sqlite3.Connection) -> list[dict]:
         """
     ).fetchall()
     return [product_dict(row) for row in rows]
+
+
+CUSTOMER_FIELDS = (
+    "id",
+    "name",
+    "brand",
+    "price",
+    "specification",
+    "features",
+    "source_statement",
+    "selected_at",
+)
+
+
+def list_customer_products(connection: sqlite3.Connection) -> list[dict]:
+    """Return products that are both approved and selected.
+
+    Pending, rejected, and approved-but-not-selected rows are omitted.
+    Only customer card fields and the selection timestamp are returned.
+    """
+    rows = connection.execute(
+        """
+        SELECT
+            products.id AS id,
+            products.name AS name,
+            products.brand AS brand,
+            products.price AS price,
+            products.specification AS specification,
+            products.features AS features,
+            products.source_statement AS source_statement,
+            selections.selected_at AS selected_at
+        FROM products
+        INNER JOIN selections ON selections.product_id = products.id
+        WHERE products.review_status = 'approved'
+        ORDER BY products.id ASC
+        """
+    ).fetchall()
+    return [{field: row[field] for field in CUSTOMER_FIELDS} for row in rows]
 
 
 def list_approved_products(connection: sqlite3.Connection) -> list[dict]:

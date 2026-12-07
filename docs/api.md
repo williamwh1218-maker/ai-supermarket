@@ -1,6 +1,6 @@
-# 商品提报 → 审核 → 选品 API
+# 商品提报 → 审核 → 选品 → 顾客可见 API
 
-本地 MVP。商家提交商品，平台审核人通过，商品进入选品列表，平台运营标记选品。数据写入 SQLite 文件。服务重启后数据仍在。
+本地 MVP。商家提交商品，平台审核人通过，商品进入选品列表，平台运营标记选品。顾客页只读取已经审核通过并且已经选品的商品。数据写入 SQLite 文件。服务重启后数据仍在。
 
 静态原型页面（`index.html`、根目录 `merchant.html` 等）没有接这个 API，仍是原来的界面示意。商家提报的本地入口是服务提供的 `/merchant`，不是根目录那个原型文件。
 
@@ -24,6 +24,8 @@ python3 -m backend.server --db data/supermarket.sqlite --host 127.0.0.1 --port 8
 商家后台页：`http://127.0.0.1:8080/merchant`。默认令牌是 `local-test-merchant`。商品提报表单把页面字段 `qty`、`spec`、`source`、`size`、`thickness` 分别提交为 `quantity`、`specification`、`source_statement`、`dimensions`、`wet_thickness`，其余字段按 API 原名提交。成功后页面显示返回的商品编号和 `pending` 状态，并重新请求 `GET /api/merchant/products`。列表只显示当前令牌对应商家的商品。401、403、400 以及服务不可用时只显示错误，不显示成功。核验状态、订单列表仍是界面示意。顾客侧静态原型（`index.html`、`select-layout.html` 等）仍然不接这个 API。
 
 平台审核页：`http://127.0.0.1:8080/platform/review`。默认令牌是 `local-test-reviewer`。页面请求 `GET /api/platform/products?status=pending`，点击「通过」后请求 `POST /api/platform/products/{id}/approve`，请求体为 `{}`。成功后显示商品编号和 `approved`，并重新加载待审核列表，该商品不再出现在待审核列表，随后出现在运营选品页。缺少令牌、令牌无法识别、角色不对、重复通过，以及服务不可用时，只显示错误，不显示成功。重复通过时页面显示接口返回的冲突说明，不新增审核记录。本页不提供驳回。根目录 `platform-review-layout.html` 仍是界面示意，不接这个 API。
+
+顾客选品页：`http://127.0.0.1:8080/customer/select`。页面请求 `GET /api/customer/products`，只渲染已经审核通过且已选品的商品。卡片字段是名称、品牌、价格、规格、产品特点和来源，都来自数据库。列表为空时显示「暂无已入选商品」。请求失败、响应不是成功 JSON，或 `products` 不是数组时，只显示错误，不填入商品。商品文本用文本节点写入，不把商品字段当成 HTML。点击「选择这件」只在本页记下这次选择，不创建订单，也不调用支付、库存、物流或检测。这个接口不使用令牌。根目录 `index.html` 和 `select-layout.html` 仍是界面示意，不接这个 API。
 
 ## 如何测试
 
@@ -117,6 +119,33 @@ python3 -m unittest discover -s tests -t . -v
 运营选品。角色：`platform_operator`。商品必须已经是 `approved`。成功时插入一行 `selections`。
 
 未通过：`409`，`error.code` 为 `not_approved`，不插入选品行。已经选过：`409`，`error.code` 为 `already_selected`，不插入第二行。
+
+### `GET /api/customer/products`
+
+只读。不需要令牌。请求头里的 `Authorization` 会被忽略，也不会因此多返回字段。只返回同时满足 `review_status=approved` 且在 `selections` 里有一行的商品。未审核、已驳回、已审核但尚未选品的商品都不会出现。查询参数不改变这个范围。
+
+成功 `200`：
+
+```json
+{
+  "products": [
+    {
+      "id": 1,
+      "name": "超细纤维清洁布",
+      "brand": "示意品牌甲",
+      "price": "24.80",
+      "specification": "30 × 30 cm",
+      "features": "吸水快，可重复使用",
+      "source_statement": "示意商家所述，未经核验",
+      "selected_at": "2026-01-01T00:00:00Z"
+    }
+  ]
+}
+```
+
+以上是字段形状的示意，不是预置商品。空库返回 `{"products": []}`。`name`、`brand`、`price`、`specification`、`features`、`source_statement` 来自 `products`，`selected_at` 来自 `selections`。不返回 `merchant_id` 或审核备注。
+
+本接口不写入。`POST` 等方法返回 `405`。它不创建订单。
 
 ## 错误体
 

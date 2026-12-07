@@ -1,0 +1,14 @@
+# ai-supermarket
+
+仓库根目录的 HTML / Markdown 仍是静态界面原型，没有接后端。
+
+本分支增加一个本地 MVP：商家提报商品 → 平台审核通过 → 商品进入选品列表 → 平台标记选品。数据写在 SQLite 文件里。
+
+运行方式、本地测试令牌和接口说明见 [docs/api.md](docs/api.md)。
+
+```bash
+python3 -m backend.server --db data/supermarket.sqlite --host 127.0.0.1 --port 8080
+python3 -m unittest discover -s tests -t . -v
+```
+
+`local-test-merchant`、`local-test-reviewer`、`local-test-operator` 是仓库里的假令牌，只供本机测试，不是生产凭证。

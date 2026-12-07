@@ -4,7 +4,7 @@
 
 本分支增加一个本地 MVP：商家提报商品 → 平台审核通过 → 商品进入选品列表 → 平台标记选品。数据写在 SQLite 文件里。
 
-运行方式、本地测试令牌和接口说明见 [docs/api.md](docs/api.md)。运营选品页在服务启动后打开 `/operator/select`，已选商品的按钮会按 `selected_at` 禁用。根目录的静态原型页面仍然不接这个 API。
+运行方式、本地测试令牌和接口说明见 [docs/api.md](docs/api.md)。运营选品页在服务启动后打开 `/operator/select`，已选商品的按钮会按 `selected_at` 禁用。商家提报页在服务启动后打开 `/merchant`：商品提报调用 `POST /api/merchant/products`，商品列表调用 `GET /api/merchant/products`。根目录的静态原型页面（含 `merchant.html`）仍然不接这个 API。
 
 ```bash
 python3 -m backend.server --db data/supermarket.sqlite --host 127.0.0.1 --port 8080

@@ -1,7 +1,8 @@
 """Checks for the AUTH-003 single-use ChatGPT authorization protocol.
 
 Fixtures cover a valid record and the refusals for a missing record, a forged
-record, an already-used id, a cross-issue binding, and a cross-repo binding.
+record, an already-used id, a cross-issue binding, a cross-repo binding, and
+an assignment that is not an owner trigger after the valid comment.
 The checker reads a snapshot only. These tests do not call GitHub.
 """
 
@@ -54,6 +55,11 @@ REQUIRED_SENTENCES = (
     "核验通过后，Grok 直接开始该 Issue 的受限开发，不得再提出第二次 Grok 侧授权请求。",
     "本协议不适用于 `AI-Control-Center`，也不适用于任何其他仓库。",
     "低风险本地业务开发",
+    "评论校验规则保持不变。",
+    "指派事件只作为触发信号，不证明授权。",
+    "不要求指派事件的 `performed_via_github_app.slug`。",
+    "assigner 与 assignee 都必须是 `williamwh1218-maker`。",
+    "指派事件必须属于同一目标 Issue，并且严格晚于有效授权评论。",
 )
 
 
@@ -77,6 +83,12 @@ class Auth003FixtureTests(unittest.TestCase):
                 "cross_repo_target.json",
                 "cross_repo_record.json",
                 "scope_mismatch.json",
+                "assignment_wrong_issue.json",
+                "assignment_before_comment.json",
+                "assignment_same_timestamp.json",
+                "assignment_not_assigned.json",
+                "assignment_wrong_assigner.json",
+                "assignment_wrong_assignee.json",
             }
             <= names
         )
@@ -166,6 +178,128 @@ class Auth003FixtureTests(unittest.TestCase):
         result = verify_authorization(load_case("reused_id.json")["snapshot"])
         self.assertEqual(result["reason"], "already_used")
         self.assertEqual(result["satisfies"]["grok_starts_restricted_development"], False)
+
+    def test_owner_assignment_without_app_slug_is_enough(self) -> None:
+        snapshot = load_case("valid.json")["snapshot"]
+        event = snapshot["assignment_events"][0]
+        comment = snapshot["comments"][0]
+        self.assertIsNone(event["performed_via_github_app_slug"])
+        self.assertEqual(event["issue"], snapshot["target"]["issue"])
+        self.assertEqual(event["event"], "assigned")
+        self.assertEqual(event["assigner_login"], "williamwh1218-maker")
+        self.assertEqual(event["assignee_login"], "williamwh1218-maker")
+        self.assertGreater(event["created_at"], comment["created_at"])
+        self.assertEqual(
+            verify_authorization(snapshot)["action"],
+            "allow_restricted_development",
+        )
+        for slug in ("chatgpt-codex-connector", "not-the-connector", None):
+            varied = json.loads(json.dumps(snapshot))
+            varied["assignment_events"][0]["performed_via_github_app_slug"] = slug
+            self.assertEqual(
+                verify_authorization(varied)["action"],
+                "allow_restricted_development",
+                slug,
+            )
+        later_forged = json.loads(json.dumps(snapshot))
+        later_forged["comments"].append(
+            {
+                "user_login": "williamwh1218-maker",
+                "author_association": "OWNER",
+                "performed_via_github_app_slug": None,
+                "created_at": "2026-12-07T10:19:00Z",
+                "updated_at": "2026-12-07T10:19:00Z",
+                "body": comment["body"],
+            }
+        )
+        self.assertEqual(
+            verify_authorization(later_forged)["action"],
+            "allow_restricted_development",
+        )
+        preceded = json.loads(json.dumps(snapshot))
+        preceded["assignment_events"].insert(
+            0,
+            {
+                "issue": 99,
+                "event": "assigned",
+                "created_at": "2026-12-07T10:18:01Z",
+                "assigner_login": "someone-else",
+                "assignee_login": "someone-else",
+                "performed_via_github_app_slug": "chatgpt-codex-connector",
+            },
+        )
+        self.assertEqual(
+            verify_authorization(preceded)["action"],
+            "allow_restricted_development",
+        )
+
+    def test_assignment_trigger_rejects_wrong_issue_time_event_and_users(self) -> None:
+        wrong_issue = load_case("assignment_wrong_issue.json")["snapshot"]
+        self.assertNotEqual(
+            wrong_issue["assignment_events"][0]["issue"],
+            wrong_issue["target"]["issue"],
+        )
+        self.assertEqual(verify_authorization(wrong_issue)["reason"], "verification_failed")
+
+        before = load_case("assignment_before_comment.json")["snapshot"]
+        self.assertLess(
+            before["assignment_events"][0]["created_at"],
+            before["comments"][0]["created_at"],
+        )
+        self.assertEqual(verify_authorization(before)["reason"], "verification_failed")
+
+        same_time = load_case("assignment_same_timestamp.json")["snapshot"]
+        self.assertEqual(
+            same_time["assignment_events"][0]["created_at"],
+            same_time["comments"][0]["created_at"],
+        )
+        self.assertEqual(verify_authorization(same_time)["reason"], "verification_failed")
+
+        not_assigned = load_case("assignment_not_assigned.json")["snapshot"]
+        self.assertEqual(not_assigned["assignment_events"][0]["event"], "unassigned")
+        self.assertEqual(verify_authorization(not_assigned)["reason"], "verification_failed")
+
+        wrong_assigner = load_case("assignment_wrong_assigner.json")["snapshot"]
+        self.assertNotEqual(
+            wrong_assigner["assignment_events"][0]["assigner_login"],
+            "williamwh1218-maker",
+        )
+        self.assertEqual(
+            wrong_assigner["assignment_events"][0]["assignee_login"],
+            "williamwh1218-maker",
+        )
+        self.assertEqual(
+            wrong_assigner["assignment_events"][0]["performed_via_github_app_slug"],
+            "chatgpt-codex-connector",
+        )
+        self.assertEqual(verify_authorization(wrong_assigner)["reason"], "verification_failed")
+
+        wrong_assignee = load_case("assignment_wrong_assignee.json")["snapshot"]
+        self.assertNotEqual(
+            wrong_assignee["assignment_events"][0]["assignee_login"],
+            "williamwh1218-maker",
+        )
+        self.assertEqual(
+            wrong_assignee["assignment_events"][0]["assigner_login"],
+            "williamwh1218-maker",
+        )
+        self.assertEqual(verify_authorization(wrong_assignee)["reason"], "verification_failed")
+
+        actor_only = json.loads(json.dumps(load_case("valid.json")["snapshot"]))
+        actor_only["assignment_events"][0]["actor_login"] = "williamwh1218-maker"
+        del actor_only["assignment_events"][0]["assigner_login"]
+        self.assertEqual(verify_authorization(actor_only)["reason"], "verification_failed")
+
+        broken = json.loads(json.dumps(load_case("valid.json")["snapshot"]))
+        broken["assignment_events"].insert(0, "assigned")
+        self.assertEqual(verify_authorization(broken)["reason"], "verification_failed")
+
+    def test_assignment_helpers_do_not_read_app_slug(self) -> None:
+        source = CHECKER_PATH.read_text(encoding="utf-8")
+        for name in ("_assignment_state", "_assignment_trigger_ok"):
+            body = source.split(f"def {name}", 1)[1].split("\ndef ", 1)[0]
+            self.assertNotIn("performed_via_github_app", body, name)
+            self.assertNotIn("CONNECTOR_APP_SLUG", body, name)
 
     def test_checker_does_not_import_network_or_process_modules(self) -> None:
         source = CHECKER_PATH.read_text(encoding="utf-8")

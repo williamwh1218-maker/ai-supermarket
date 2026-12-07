@@ -23,8 +23,12 @@
     ],
     "assignment_events": [
       {
+        "issue": 42,
         "event": "assigned",
-        "performed_via_github_app_slug": "chatgpt-codex-connector"
+        "created_at": "2026-12-07T10:18:05Z",
+        "assigner_login": "williamwh1218-maker",
+        "assignee_login": "williamwh1218-maker",
+        "performed_via_github_app_slug": null
       }
     ],
     "prior_uses": [

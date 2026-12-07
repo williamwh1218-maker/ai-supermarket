@@ -5,6 +5,11 @@ start a Routine, or commit code. An executor fetches the Issue, comments,
 assignment events, and existing used-markers itself, builds the snapshot
 described in docs/chat-issue-authorization.md, and then calls
 verify_authorization. Issue-body text is not an input to the decision.
+
+A compliant Connector comment is the only proof of authorization. An
+assignment event is only a trigger: same target issue, strictly after that
+comment, event assigned, and both assigner and assignee the repository
+owner. The assignment event's performed_via_github_app slug is not read.
 """
 
 from __future__ import annotations
@@ -32,6 +37,7 @@ REQUIRED_KEYS = (
 FORBIDDEN_SCOPES = frozenset({"已批准", "已授权", "已批准。", "已授权。"})
 AUTHORIZATION_ID_RE = re.compile(r"^auth3-[a-z0-9]{16,64}$")
 ISSUE_NUMBER_RE = re.compile(r"^[1-9][0-9]*$")
+TIMESTAMP_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 
 REASON_CODES = (
     "missing_record",
@@ -105,7 +111,7 @@ def verify_authorization(snapshot: dict) -> dict:
                 else:
                     forged = True
                 continue
-            authentic.append(block)
+            authentic.append((comment["created_at"], block))
 
     if not saw_record:
         return _stop("missing_record")
@@ -118,7 +124,7 @@ def verify_authorization(snapshot: dict) -> dict:
     if len(authentic) > 1:
         return _stop("verification_failed")
 
-    block = authentic[0]
+    comment_created_at, block = authentic[0]
     if block["repository"] != ALLOWED_REPOSITORY or block["repository"] != target["repository"]:
         return _stop("cross_repo")
     if block["issue"] != target_issue:
@@ -132,7 +138,11 @@ def verify_authorization(snapshot: dict) -> dict:
         if use["authorization_id"] == block["authorization_id"]:
             return _stop("already_used")
 
-    assignment = _assignment_state(snapshot["assignment_events"])
+    assignment = _assignment_state(
+        snapshot["assignment_events"],
+        target_issue,
+        comment_created_at,
+    )
     if assignment != "present":
         return _stop("verification_failed")
 
@@ -249,14 +259,33 @@ def _validate_fields(fields: dict[str, str]) -> dict | None:
     }
 
 
-def _assignment_state(events: list) -> str:
+def _assignment_state(events: list, target_issue: int, comment_created_at: object) -> str:
     found = False
     for event in events:
         if not isinstance(event, dict):
             return "bad"
-        if (
-            event.get("event") == "assigned"
-            and event.get("performed_via_github_app_slug") == CONNECTOR_APP_SLUG
-        ):
+        if _assignment_trigger_ok(event, target_issue, comment_created_at):
             found = True
     return "present" if found else "absent"
+
+
+def _assignment_trigger_ok(event: dict, target_issue: int, comment_created_at: object) -> bool:
+    return (
+        _same_issue(event.get("issue"), target_issue)
+        and event.get("event") == "assigned"
+        and event.get("assigner_login") == OWNER_LOGIN
+        and event.get("assignee_login") == OWNER_LOGIN
+        and _timestamp_after(event.get("created_at"), comment_created_at)
+    )
+
+
+def _same_issue(value: object, target_issue: int) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value == target_issue
+
+
+def _timestamp_after(later: object, earlier: object) -> bool:
+    if not isinstance(later, str) or not isinstance(earlier, str):
+        return False
+    if TIMESTAMP_RE.fullmatch(later) is None or TIMESTAMP_RE.fullmatch(earlier) is None:
+        return False
+    return later > earlier

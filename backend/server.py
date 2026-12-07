@@ -31,6 +31,7 @@ from backend.service import (
 
 MAX_BODY_BYTES = 65_536
 OPERATOR_PAGE = Path(__file__).resolve().parent / "static" / "operator-select.html"
+MERCHANT_PAGE = Path(__file__).resolve().parent / "static" / "merchant.html"
 APPROVE_PATH = re.compile(r"^/api/platform/products/(\d+)/approve$")
 SELECT_PATH = re.compile(r"^/api/platform/products/(\d+)/select$")
 MERCHANT_PRODUCT_PATH = re.compile(r"^/api/merchant/products/(\d+)$")
@@ -152,6 +153,12 @@ class Handler(BaseHTTPRequestHandler):
             if self.command != "GET":
                 raise ApiError(405, "method_not_allowed", "不支持的方法")
             self._send_html(OPERATOR_PAGE.read_text(encoding="utf-8"))
+            return
+
+        if path == "/merchant":
+            if self.command != "GET":
+                raise ApiError(405, "method_not_allowed", "不支持的方法")
+            self._send_html(MERCHANT_PAGE.read_text(encoding="utf-8"))
             return
 
         raise ApiError(404, "not_found", "接口不存在")

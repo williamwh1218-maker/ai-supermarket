@@ -2,7 +2,7 @@
 
 本地 MVP。商家提交商品，平台审核人通过，商品进入选品列表，平台运营标记选品。数据写入 SQLite 文件。服务重启后数据仍在。
 
-静态原型页面（`index.html`、`merchant.html` 等）没有接这个 API，仍是原来的界面示意。
+静态原型页面（`index.html`、根目录 `merchant.html` 等）没有接这个 API，仍是原来的界面示意。商家提报的本地入口是服务提供的 `/merchant`，不是根目录那个原型文件。
 
 本服务只监听本机，不调用外部身份、支付、短信或对象存储。
 
@@ -19,7 +19,9 @@ python3 -m backend.server --db data/supermarket.sqlite --host 127.0.0.1 --port 8
 
 默认只绑定 `127.0.0.1`。数据库路径可用 `--db` 或环境变量 `SQLITE_PATH`。
 
-运营选品页：`http://127.0.0.1:8080/operator/select`。页面只根据列表里的 `selected_at` 禁用「选品」按钮。顾客侧静态原型（`index.html`、`select-layout.html` 等）仍然不接这个 API。
+运营选品页：`http://127.0.0.1:8080/operator/select`。页面只根据列表里的 `selected_at` 禁用「选品」按钮。
+
+商家后台页：`http://127.0.0.1:8080/merchant`。默认令牌是 `local-test-merchant`。商品提报表单把页面字段 `qty`、`spec`、`source`、`size`、`thickness` 分别提交为 `quantity`、`specification`、`source_statement`、`dimensions`、`wet_thickness`，其余字段按 API 原名提交。成功后页面显示返回的商品编号和 `pending` 状态，并重新请求 `GET /api/merchant/products`。列表只显示当前令牌对应商家的商品。401、403、400 以及服务不可用时只显示错误，不显示成功。核验状态、订单列表仍是界面示意。顾客侧静态原型（`index.html`、`select-layout.html` 等）仍然不接这个 API。
 
 ## 如何测试
 

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>平台选品</title>
+<style>
+  body { font-family: sans-serif; margin: 24px; color: #161616; background: #f6f7f8; }
+  main { max-width: 720px; }
+  p { line-height: 1.5; }
+  li { display: flex; gap: 12px; align-items: center; margin: 8px 0; background: #fff; padding: 8px 12px; }
+  button:disabled { cursor: not-allowed; }
+  .error { color: #8a1f1f; }
+</style>
+</head>
+<body>
+<main>
+  <h1>平台选品</h1>
+  <p>此页只给运营查看已通过商品。已选状态来自接口里的 selected_at。刷新页面会重新请求列表。顾客侧原型页面不在这里。</p>
+  <label>本地测试令牌
+    <input id="token" value="local-test-operator" autocomplete="off" size="28">
+  </label>
+  <button id="reload" type="button">刷新列表</button>
+  <p id="message" class="error"></p>
+  <ul id="list"></ul>
+</main>
+<script>
+function isAlreadySelected(product) {
+  return product.selected_at != null && String(product.selected_at).trim() !== "";
+}
+
+function authHeaders() {
+  return { Authorization: "Bearer " + document.getElementById("token").value.trim() };
+}
+
+async function loadProducts() {
+  const message = document.getElementById("message");
+  const list = document.getElementById("list");
+  const response = await fetch("/api/products/selection", {
+    headers: authHeaders(),
+    cache: "no-store"
+  });
+  const payload = await response.json();
+  list.replaceChildren();
+  if (!response.ok) {
+    message.textContent = payload.error.message;
+    return;
+  }
+  for (const product of payload.products) {
+    const item = document.createElement("li");
+    const label = document.createElement("span");
+    const chosen = isAlreadySelected(product);
+    label.textContent = product.name + (chosen ? " · 已选于 " + product.selected_at : " · 未选");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = chosen ? "已选" : "选品";
+    button.disabled = chosen;
+    button.dataset.productId = String(product.id);
+    if (!chosen) {
+      button.addEventListener("click", function () {
+        selectProduct(product.id, button);
+      });
+    }
+    item.appendChild(label);
+    item.appendChild(button);
+    list.appendChild(item);
+  }
+}
+
+async function selectProduct(productId, button) {
+  const message = document.getElementById("message");
+  button.disabled = true;
+  const response = await fetch("/api/platform/products/" + productId + "/select", {
+    method: "POST",
+    headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
+    body: "{}",
+    cache: "no-store"
+  });
+  const payload = await response.json();
+  if (!response.ok) {
+    message.textContent = payload.error.message;
+  } else {
+    message.textContent = "";
+  }
+  await loadProducts();
+}
+
+document.getElementById("reload").addEventListener("click", loadProducts);
+loadProducts();
+</script>
+</body>
+</html>

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>顾客选品</title>
+<style>
+  body { font-family: sans-serif; margin: 24px; color: #161616; background: #f6f7f8; }
+  main { max-width: 720px; }
+  p { line-height: 1.5; }
+  button { font: 700 14px sans-serif; }
+  button:disabled { cursor: not-allowed; }
+  .error { color: #8a1f1f; background: #f8e8e8; padding: 10px 12px; border-radius: 8px; }
+  .empty { color: #555; }
+  .cards { display: grid; gap: 12px; }
+  .card { background: #fff; border: 1px solid #e4e4e4; border-radius: 12px; padding: 12px; }
+  .card h2 { font-size: 18px; margin: 0 0 8px; word-break: break-word; }
+  .card p { margin: 0 0 8px; word-break: break-word; }
+  .k { color: #8a8a8a; display: inline-block; min-width: 5em; }
+  .choose { background: #161616; color: #fff; border: 0; border-radius: 8px; height: 40px; padding: 0 16px; cursor: pointer; }
+  .choice { background: #e8f2ea; color: #145214; padding: 10px 12px; border-radius: 8px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>顾客选品</h1>
+  <p>这里只显示已经审核通过、并且运营已经选品的商品。名称、品牌、价格、规格、产品特点和来源都来自本地数据库。没有入选商品时会看到空状态。列表加载失败时只显示错误，不填入商品。选择这件只在本页记下选择，不创建订单。</p>
+  <button id="reload" type="button">刷新列表</button>
+  <p id="listError" class="error" hidden></p>
+  <p id="emptyMsg" class="empty">暂无已入选商品。完成审核并选品后，刷新本页即可看到。</p>
+  <div id="cards" class="cards"></div>
+  <p id="choiceNote" class="choice" hidden></p>
+</main>
+<script>
+function textOf(value) {
+  return value == null ? "" : String(value);
+}
+
+function labeled(label, value, className) {
+  var row = document.createElement("p");
+  row.className = className;
+  var key = document.createElement("span");
+  key.className = "k";
+  key.textContent = label;
+  var cell = document.createElement("span");
+  cell.className = "v";
+  cell.textContent = textOf(value);
+  row.appendChild(key);
+  row.appendChild(cell);
+  return row;
+}
+
+function showOnlyError(text) {
+  document.getElementById("cards").replaceChildren();
+  document.getElementById("emptyMsg").hidden = true;
+  var choice = document.getElementById("choiceNote");
+  choice.hidden = true;
+  choice.textContent = "";
+  var error = document.getElementById("listError");
+  error.hidden = false;
+  error.textContent = text;
+}
+
+function chooseProduct(product) {
+  var choice = document.getElementById("choiceNote");
+  choice.hidden = false;
+  choice.textContent = "已选择这件：" + textOf(product.name) + "。本页只记录这次选择，不创建订单。";
+}
+
+function renderProducts(products) {
+  var cards = document.getElementById("cards");
+  var empty = document.getElementById("emptyMsg");
+  var error = document.getElementById("listError");
+  error.hidden = true;
+  error.textContent = "";
+  cards.replaceChildren();
+  var choice = document.getElementById("choiceNote");
+  choice.hidden = true;
+  choice.textContent = "";
+  if (products.length === 0) {
+    empty.hidden = false;
+    return;
+  }
+  empty.hidden = true;
+  products.forEach(function (product) {
+    var article = document.createElement("article");
+    article.className = "card";
+    var name = document.createElement("h2");
+    name.className = "name";
+    name.textContent = textOf(product.name);
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "choose";
+    button.textContent = "选择这件";
+    button.addEventListener("click", function () {
+      chooseProduct(product);
+    });
+    article.appendChild(name);
+    article.appendChild(labeled("品牌", product.brand, "brand"));
+    article.appendChild(labeled("价格", product.price, "price"));
+    article.appendChild(labeled("规格", product.specification, "spec"));
+    article.appendChild(labeled("产品特点", product.features, "features"));
+    article.appendChild(labeled("来源", product.source_statement, "source"));
+    article.appendChild(button);
+    cards.appendChild(article);
+  });
+}
+
+function errorMessage(payload) {
+  if (payload && payload.error && payload.error.message) return payload.error.message;
+  return "服务不可用，入选商品没有加载成功。";
+}
+
+async function loadProducts() {
+  var response;
+  try {
+    response = await fetch("/api/customer/products", { cache: "no-store" });
+  } catch (err) {
+    showOnlyError("服务不可用，入选商品没有加载成功。");
+    return;
+  }
+  var payload = null;
+  try {
+    payload = await response.json();
+  } catch (err) {
+    showOnlyError("服务不可用，入选商品没有加载成功。");
+    return;
+  }
+  if (!response.ok || !payload || !Array.isArray(payload.products)) {
+    showOnlyError(errorMessage(payload));
+    return;
+  }
+  renderProducts(payload.products);
+}
+
+document.getElementById("reload").addEventListener("click", function () {
+  loadProducts();
+});
+loadProducts();
+</script>
+</body>
+</html>

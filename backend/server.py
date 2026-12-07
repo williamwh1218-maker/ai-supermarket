@@ -1,4 +1,4 @@
-"""Local HTTP API for product submit, review, and selection.
+"""Local HTTP API for product submit, review, selection, and customer catalog.
 
 The process binds to 127.0.0.1 by default and talks only to a SQLite file.
 It does not call external services.
@@ -24,6 +24,7 @@ from backend.service import (
     create_product,
     get_product_for_merchant,
     list_approved_products,
+    list_customer_products,
     list_pending_products,
     list_products_for_merchant,
     select_product,
@@ -33,6 +34,7 @@ MAX_BODY_BYTES = 65_536
 OPERATOR_PAGE = Path(__file__).resolve().parent / "static" / "operator-select.html"
 MERCHANT_PAGE = Path(__file__).resolve().parent / "static" / "merchant.html"
 PLATFORM_REVIEW_PAGE = Path(__file__).resolve().parent / "static" / "platform-review.html"
+CUSTOMER_PAGE = Path(__file__).resolve().parent / "static" / "customer-select.html"
 APPROVE_PATH = re.compile(r"^/api/platform/products/(\d+)/approve$")
 SELECT_PATH = re.compile(r"^/api/platform/products/(\d+)/select$")
 MERCHANT_PRODUCT_PATH = re.compile(r"^/api/merchant/products/(\d+)$")
@@ -150,6 +152,16 @@ class Handler(BaseHTTPRequestHandler):
             )
             return
 
+        if path == "/api/customer/products":
+            if self.command != "GET":
+                raise ApiError(405, "method_not_allowed", "不支持的方法")
+            self._with_db(
+                lambda connection: self._send(
+                    200, {"products": list_customer_products(connection)}
+                )
+            )
+            return
+
         if path == "/operator/select":
             if self.command != "GET":
                 raise ApiError(405, "method_not_allowed", "不支持的方法")
@@ -166,6 +178,12 @@ class Handler(BaseHTTPRequestHandler):
             if self.command != "GET":
                 raise ApiError(405, "method_not_allowed", "不支持的方法")
             self._send_html(PLATFORM_REVIEW_PAGE.read_text(encoding="utf-8"))
+            return
+
+        if path == "/customer/select":
+            if self.command != "GET":
+                raise ApiError(405, "method_not_allowed", "不支持的方法")
+            self._send_html(CUSTOMER_PAGE.read_text(encoding="utf-8"))
             return
 
         raise ApiError(404, "not_found", "接口不存在")
@@ -270,7 +288,7 @@ class ApiServer(ThreadingHTTPServer):
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Local product review and selection API"
+        description="Local product review, selection, and customer catalog API"
     )
     parser.add_argument(
         "--db",

@@ -184,9 +184,58 @@
     font-size: 11px;
     font-weight: 700;
     border: 1px solid #161616;
-    border-radius: 4px;
-    padding: 2px 8px;
+    border-radius: 999px;
+    padding: 3px 10px;
+    background: #fff;
   }
+  table.grid tbody tr.selected td:first-child { box-shadow: inset 3px 0 0 #161616; }
+  table.kv tr.group td {
+    padding: 16px 0 2px;
+    border-bottom: 0;
+    font-size: 12px;
+    font-weight: 700;
+    color: #161616;
+  }
+  .verify-bar {
+    border-top: 1px solid #EFEFEF;
+    padding: 14px 18px 18px;
+    background: #fff;
+  }
+  .verify-bar .kicker {
+    font-size: 12px;
+    font-weight: 700;
+    color: #555;
+    margin-bottom: 8px;
+  }
+  .verify-bar .hint { margin-top: 10px; }
+  .report-panel {
+    border: 1px dashed #C8C2B4;
+    background: #FBFBF8;
+    box-shadow: none;
+    position: sticky;
+    top: 80px;
+  }
+  .report-panel h2 { background: transparent; }
+  .report-kicker {
+    display: inline-block;
+    margin-left: 8px;
+    font-size: 12px;
+    font-weight: 500;
+    color: #6B6B6B;
+  }
+  .report-legend {
+    font-size: 12px;
+    line-height: 1.6;
+    color: #555;
+    margin-bottom: 10px;
+  }
+  .split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 980px) { .split { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -197,10 +246,10 @@
     <label class="token-label">本地测试令牌
       <input id="token" class="fld" value="local-test-reviewer" autocomplete="off">
     </label>
-    <div class="demo-tag">本地测试入口</div>
+    <div class="demo-tag">界面示意，非真实后台</div>
   </header>
   <div class="content">
-    <p class="lead">本页用仓库里的 reviewer 测试令牌读取待审核商品，并调用审核通过接口。列表来自本地接口。核验对象是商家申报的执行标准、商品类目、类目专属参数和声明。检测报告由商家选填，平台只展示，不是通过的前置条件。通过只表示商品信息核验通过，不生成检测结论。不接真实账号、真实检测、真实结算。本页不提供驳回。</p>
+    <p class="lead">用测试令牌看待审商品。这次要核的是商家申报：执行标准、类目、类目参数、声明。检测报告另放一栏，商家给了就展示，没给也能通过。点「通过」只表示信息核验过了，不是检测结论。不接真实账号、真实检测、真实结算。这里不能驳回。</p>
 
     <div class="card">
       <h2>待审核列表</h2>
@@ -219,25 +268,33 @@
       </div>
     </div>
 
-    <div class="card detail" id="detailCard" hidden>
-      <h2>提交信息</h2>
-      <div class="body">
-        <h3 class="subhead">商家申报（本次核验对象）</h3>
-        <p class="hint" id="declarationNote"></p>
-        <table class="kv" id="declarationTable"></table>
-        <h3 class="subhead">原有商品字段</h3>
-        <table class="kv" id="detailTable"></table>
-        <h3 class="subhead">检测报告（与核验结果分开）</h3>
-        <p class="hint" id="reportNote"></p>
-        <div class="label-row" id="reportLabels"></div>
-        <table class="kv" id="reportTable"></table>
+    <div class="split">
+      <div class="card detail" id="detailCard" hidden>
+        <h2>提交信息</h2>
+        <div class="body">
+          <h3 class="subhead">商家申报（本次核验对象）</h3>
+          <p class="hint" id="declarationNote"></p>
+          <table class="kv" id="declarationTable"></table>
+          <h3 class="subhead">原有商品字段</h3>
+          <table class="kv" id="detailTable"></table>
+        </div>
+        <div class="verify-bar">
+          <p class="kicker">信息核验 · 不是检测结论</p>
+          <button type="button" class="btn ok" id="passBtn" hidden>通过</button>
+          <p class="hint">通过只记录商品信息核验，不生成检测结论。检测报告不是通过的前置条件。</p>
+        </div>
+      </div>
+
+      <div class="card detail report-panel" id="reportCard" hidden>
+        <h2>检测报告（与核验结果分开）<span class="report-kicker">只展示，不参与通过</span></h2>
+        <div class="body">
+          <p class="report-legend">有报告时，这里标「模拟资料」和「商家提供 · 平台仅展示」。没有报告也可以通过。</p>
+          <p class="hint" id="reportNote"></p>
+          <div class="label-row" id="reportLabels"></div>
+          <table class="kv" id="reportTable"></table>
+        </div>
       </div>
     </div>
-
-    <div class="actions">
-      <button type="button" class="btn ok" id="passBtn" hidden>通过</button>
-    </div>
-    <p class="hint">通过只记录商品信息核验，不生成检测结论。检测报告不是通过的前置条件。</p>
     <div class="hint ok" id="approveOk" hidden></div>
     <div class="hint error" id="approveError" hidden></div>
   </div>
@@ -308,8 +365,19 @@
     table.appendChild(tr);
   }
 
+  function addGroup(table, title) {
+    var tr = document.createElement('tr');
+    tr.className = 'group';
+    var cell = document.createElement('td');
+    cell.colSpan = 2;
+    cell.textContent = title;
+    tr.appendChild(cell);
+    table.appendChild(tr);
+  }
+
   function hideDetail() {
     document.getElementById('detailCard').hidden = true;
+    document.getElementById('reportCard').hidden = true;
     document.getElementById('detailTable').replaceChildren();
     document.getElementById('declarationTable').replaceChildren();
     document.getElementById('declarationNote').textContent = '';
@@ -344,18 +412,22 @@
       return;
     }
     note.textContent = '平台核验下面这些商家申报。核验通过不是检测结论。';
+    addGroup(table, '标准');
     addRow(table, '执行标准', declaration.execution_standard);
     addRow(table, '标准号', declaration.standard_number);
     addRow(table, '标准名称', declaration.standard_name);
     addLinkRow(table, '官方出处', declaration.standard_source_url);
     addRow(table, '标准核对', declaration.standard_check);
     addRow(table, '核对说明', declaration.standard_note);
+    addGroup(table, '类目');
     addRow(table, '商品类目', declaration.category_label);
     addRow(table, '演示标记', declaration.demo_tag);
     var params = Array.isArray(declaration.category_params) ? declaration.category_params : [];
+    if (params.length) addGroup(table, '类目参数');
     params.forEach(function (param) {
       addRow(table, param && param.label ? param.label : '类目参数', param ? param.value : '');
     });
+    addGroup(table, '声明');
     addRow(table, '声明', declaration.claims);
   }
 
@@ -406,6 +478,7 @@
       table.appendChild(tr);
     });
     document.getElementById('detailCard').hidden = false;
+    document.getElementById('reportCard').hidden = false;
     document.getElementById('passBtn').hidden = false;
   }
 

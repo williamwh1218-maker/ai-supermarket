@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>顾客 · 固定推荐对话</title>
+<style>
+  body { font-family: sans-serif; margin: 0; color: #161616; background: #e8eaed; }
+  .app { width: 390px; max-width: 100%; margin: 0 auto; min-height: 100vh; background: #f6f7f8; }
+  header { background: #fff; border-bottom: 1px solid #e6e6e6; padding: 12px 16px; }
+  h1 { font-size: 16px; margin: 0; }
+  .tag { color: #6b6b6b; font-size: 12px; margin: 4px 0 0; }
+  main { padding: 16px; }
+  .turn { margin: 0 0 16px; }
+  .who { font-size: 12px; font-weight: 700; margin: 0 0 4px; }
+  .text { margin: 0 0 8px; line-height: 1.55; font-size: 14px; word-break: break-word; }
+  .turn-user .text { background: #161616; color: #fff; border-radius: 12px; padding: 10px 12px; }
+  .products { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .product { background: #fff; border: 1px solid #e4e4e4; border-radius: 12px; padding: 8px; }
+  .product h2 { font-size: 14px; margin: 0 0 6px; word-break: break-word; }
+  .product p { margin: 0 0 6px; font-size: 12px; line-height: 1.45; word-break: break-word; }
+  .k { color: #8a8a8a; }
+  .scene-label { font-weight: 700; }
+  .report { background: #f7f7f7; border-radius: 8px; padding: 6px; }
+  .error { color: #8a1f1f; background: #f8e8e8; padding: 10px 12px; border-radius: 8px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>顾客 · 固定推荐对话</h1>
+    <p class="tag">演示资料，非真实商品</p>
+  </header>
+  <main>
+    <p class="tag" id="disclaimer">场景标记直接显示接口里的 scene_label。页面不根据 report 有没有、也不根据平台核验结果，自行写成检测状态。</p>
+    <p id="chatError" class="error" hidden></p>
+    <div id="thread" data-max-products="4"></div>
+  </main>
+</div>
+<script>
+function textOf(value) {
+  return value == null ? "" : String(value);
+}
+
+function labeled(label, value) {
+  var row = document.createElement("p");
+  var key = document.createElement("span");
+  key.className = "k";
+  key.textContent = label;
+  row.appendChild(key);
+  row.appendChild(document.createTextNode(textOf(value)));
+  return row;
+}
+
+function renderReport(report) {
+  var box = document.createElement("div");
+  box.className = "report";
+  var labels = Array.isArray(report.labels) ? report.labels : [];
+  labels.forEach(function (label) {
+    var line = document.createElement("p");
+    line.textContent = textOf(label);
+    box.appendChild(line);
+  });
+  box.appendChild(labeled("标题", report.title));
+  var rows = Array.isArray(report.rows) ? report.rows : [];
+  rows.forEach(function (row) {
+    box.appendChild(labeled(row && row.label ? row.label : "报告项", row ? row.value : ""));
+  });
+  box.appendChild(labeled("摘录", report.excerpt));
+  return box;
+}
+
+function renderProduct(product) {
+  var card = document.createElement("article");
+  card.className = "product";
+  card.dataset.productId = textOf(product.id);
+  var name = document.createElement("h2");
+  name.textContent = textOf(product.name);
+  card.appendChild(name);
+  card.appendChild(labeled("品牌 ", product.brand));
+  card.appendChild(labeled("价格 ", product.price));
+  card.appendChild(labeled("规格 ", product.specification));
+  if (product.scene_label) {
+    var scene = document.createElement("p");
+    scene.className = "scene-label";
+    scene.textContent = textOf(product.scene_label);
+    card.appendChild(scene);
+  }
+  if (product.report) {
+    card.appendChild(renderReport(product.report));
+  } else {
+    var absent = document.createElement("p");
+    absent.className = "report-absent";
+    absent.textContent = "这件演示商品没有附带模拟报告。";
+    card.appendChild(absent);
+  }
+  return card;
+}
+
+function showError(text) {
+  document.getElementById("thread").replaceChildren();
+  var error = document.getElementById("chatError");
+  error.hidden = false;
+  error.textContent = text;
+}
+
+function renderChat(payload) {
+  var thread = document.getElementById("thread");
+  var error = document.getElementById("chatError");
+  error.hidden = true;
+  error.textContent = "";
+  thread.replaceChildren();
+  if (payload && payload.disclaimer) {
+    document.getElementById("disclaimer").textContent = payload.disclaimer;
+  }
+  var turns = payload && Array.isArray(payload.turns) ? payload.turns : [];
+  turns.forEach(function (turn) {
+    var row = document.createElement("article");
+    row.className = "turn turn-" + (turn.role === "user" ? "user" : "assistant");
+    var who = document.createElement("p");
+    who.className = "who";
+    who.textContent = turn.role === "user" ? "用户" : "AI";
+    var text = document.createElement("p");
+    text.className = "text";
+    text.textContent = textOf(turn.text);
+    row.appendChild(who);
+    row.appendChild(text);
+    if (Array.isArray(turn.products)) {
+      var list = document.createElement("div");
+      list.className = "products";
+      turn.products.slice(0, 4).forEach(function (product) {
+        list.appendChild(renderProduct(product));
+      });
+      row.appendChild(list);
+    }
+    thread.appendChild(row);
+  });
+}
+
+async function loadChat() {
+  var response;
+  try {
+    response = await fetch("/api/demo/customer-chat", { cache: "no-store" });
+  } catch (err) {
+    showError("服务不可用，固定推荐对话没有加载成功。");
+    return;
+  }
+  var payload = null;
+  try {
+    payload = await response.json();
+  } catch (err) {
+    showError("服务不可用，固定推荐对话没有加载成功。");
+    return;
+  }
+  if (!response.ok || !payload || !Array.isArray(payload.turns)) {
+    showError("服务不可用，固定推荐对话没有加载成功。");
+    return;
+  }
+  renderChat(payload);
+}
+
+loadChat();
+</script>
+</body>
+</html>

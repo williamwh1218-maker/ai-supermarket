@@ -219,7 +219,7 @@
 
   table.grid tbody tr[hidden] { display: none; }
   .form-wrap { max-width: 720px; }
-  input.fld, textarea.fld {
+  input.fld, textarea.fld, select.fld {
     width: 100%;
     border: 1px solid #D0D0D0;
     border-radius: 6px;
@@ -229,7 +229,7 @@
     background: #fff;
     outline: none;
   }
-  input.fld:focus, textarea.fld:focus { border-color: #161616; }
+  input.fld:focus, textarea.fld:focus, select.fld:focus { border-color: #161616; }
   textarea.fld { min-height: 64px; resize: vertical; line-height: 1.5; }
   #screen-submit table.kv td.k { width: 140px; padding-top: 12px; }
   .hint[hidden] { display: none !important; }
@@ -245,8 +245,20 @@
     white-space: nowrap;
   }
   header.top .token-label input.fld { width: 220px; }
-  #submitBtn, #reloadList { cursor: pointer; }
-  #reloadList { height: 32px; }
+  #submitBtn, #reloadList, #demoTemplates button, #matchStandard { cursor: pointer; }
+  #reloadList, #matchStandard { height: 32px; }
+  #screen-submit tr[hidden] { display: none; }
+  #standardsCatalog { margin-bottom: 16px; }
+  #standardsCatalog h3 { font-size: 14px; margin: 0 0 8px; }
+  #standardsCatalog table { width: 100%; border-collapse: collapse; font-size: 12px; background: #fff; }
+  #standardsCatalog th, #standardsCatalog td {
+    border-bottom: 1px solid #F0F0F0;
+    padding: 6px 8px;
+    vertical-align: top;
+    text-align: left;
+    word-break: break-word;
+  }
+  #standardsCatalog a { color: #161616; }
 </style>
 </head>
 <body>
@@ -294,13 +306,25 @@
       </section>
 
       <section id="screen-submit" class="screen">
-        <p class="lead">本页填写一件商品的提报信息，并提交到本地接口。商家一次只提报一个商品。提交成功后会显示返回的商品编号和 pending 状态，并刷新商品列表。执行标准仍是示意占位，不代表真实检测。</p>
-        <p class="lead" style="margin-top:-8px;">执行标准为示意占位 GB/T ××××，不代表真实检测。</p>
+        <p class="lead">本页填写一件商品的提报信息，并提交到本地接口。商家一次只提报一个商品。提交成功后会显示返回的商品编号和 pending 状态，并刷新商品列表。先填执行标准，匹配到已核对类目后才展开该类目字段。检测报告是独立选填项，使用演示资料，不作为核验条件。</p>
+        <p class="lead" style="margin-top:-8px;">标准目录记录标准号、名称和官方出处。无法核实的条目标为待确认，不会展开类目字段。</p>
         <div class="form-wrap">
+          <div class="card">
+            <h2>演示模板</h2>
+            <div class="body">
+              <div class="filters" id="demoTemplates">
+                <button type="button" class="chip" data-template="cleaning_cloth">演示模板 · 抹布</button>
+                <button type="button" class="chip" data-template="garbage_bag">演示模板 · 垃圾袋</button>
+              </div>
+              <div id="standardsCatalog"></div>
+            </div>
+          </div>
           <div class="card">
             <h2>商品信息填写表</h2>
             <div class="body">
               <table class="kv">
+                <tr><td class="k">对应执行标准</td><td class="v"><input class="fld" type="text" name="standard" value="" autocomplete="off"></td></tr>
+                <tr><td class="k">匹配类目</td><td class="v"><button type="button" class="btn back" id="matchStandard">匹配类目</button><div class="hint" id="matchStatus" hidden></div></td></tr>
                 <tr><td class="k">商品名称</td><td class="v"><input class="fld" type="text" name="name" value="" autocomplete="off"></td></tr>
                 <tr><td class="k">品牌</td><td class="v"><input class="fld" type="text" name="brand" value="" autocomplete="off"></td></tr>
                 <tr><td class="k">数量</td><td class="v"><input class="fld" type="text" name="qty" value="" autocomplete="off"></td></tr>
@@ -308,12 +332,18 @@
                 <tr><td class="k">价格</td><td class="v"><input class="fld" type="text" name="price" value="" autocomplete="off"></td></tr>
                 <tr><td class="k">产品特点</td><td class="v"><textarea class="fld" name="features"></textarea></td></tr>
                 <tr><td class="k">来源口径</td><td class="v"><textarea class="fld" name="source"></textarea></td></tr>
-                <tr><td class="k">材质</td><td class="v"><input class="fld" type="text" name="material" value="" autocomplete="off"></td></tr>
-                <tr><td class="k">尺寸</td><td class="v"><input class="fld" type="text" name="size" value="" autocomplete="off"></td></tr>
-                <tr><td class="k">重量</td><td class="v"><input class="fld" type="text" name="weight" value="" autocomplete="off"></td></tr>
-                <tr><td class="k">面料</td><td class="v"><input class="fld" type="text" name="fabric" value="" autocomplete="off"></td></tr>
-                <tr><td class="k">湿水后厚度</td><td class="v"><input class="fld" type="text" name="thickness" value="" autocomplete="off"></td></tr>
-                <tr><td class="k">对应执行标准</td><td class="v"><input class="fld" type="text" name="standard" value="" autocomplete="off"></td></tr>
+                <tr data-for-category="cleaning_cloth" hidden><td class="k">材质</td><td class="v"><input class="fld" type="text" name="material" value="" autocomplete="off"></td></tr>
+                <tr data-for-category="cleaning_cloth" hidden><td class="k">尺寸</td><td class="v"><input class="fld" type="text" name="size" value="" autocomplete="off"></td></tr>
+                <tr data-for-category="cleaning_cloth" hidden><td class="k">重量</td><td class="v"><input class="fld" type="text" name="weight" value="" autocomplete="off"></td></tr>
+                <tr data-for-category="cleaning_cloth" hidden><td class="k">面料</td><td class="v"><input class="fld" type="text" name="fabric" value="" autocomplete="off"></td></tr>
+                <tr data-for-category="cleaning_cloth" hidden><td class="k">湿水后厚度</td><td class="v"><input class="fld" type="text" name="thickness" value="" autocomplete="off"></td></tr>
+                <tr data-for-category="garbage_bag" hidden><td class="k">薄膜材质</td><td class="v"><input class="fld" type="text" name="film_material" value="" autocomplete="off"></td></tr>
+                <tr data-for-category="garbage_bag" hidden><td class="k">薄膜厚度</td><td class="v"><input class="fld" type="text" name="film_thickness" value="" autocomplete="off"></td></tr>
+                <tr data-for-category="garbage_bag" hidden><td class="k">袋子尺寸</td><td class="v"><input class="fld" type="text" name="bag_size" value="" autocomplete="off"></td></tr>
+                <tr data-for-category="garbage_bag" hidden><td class="k">标称承重</td><td class="v"><input class="fld" type="text" name="load_capacity" value="" autocomplete="off"></td></tr>
+                <tr data-for-category="garbage_bag" hidden><td class="k">封口方式</td><td class="v"><input class="fld" type="text" name="closure" value="" autocomplete="off"></td></tr>
+                <tr data-when-matched hidden><td class="k">声明</td><td class="v"><textarea class="fld" name="claims"></textarea></td></tr>
+                <tr data-when-matched hidden><td class="k">检测报告（选填）</td><td class="v"><select class="fld" name="report_demo"><option value="">不附带检测报告</option></select></td></tr>
               </table>
             </div>
           </div>
@@ -483,6 +513,162 @@
   });
 
   var FIELD_MAP = JSON.parse(document.getElementById('field-map').textContent);
+  var demoCatalog = null;
+  var currentMatch = null;
+
+  function setCategoryVisibility(categoryId) {
+    document.querySelectorAll('#screen-submit [data-for-category]').forEach(function (row) {
+      row.hidden = row.getAttribute('data-for-category') !== categoryId;
+    });
+    document.querySelectorAll('#screen-submit [data-when-matched]').forEach(function (row) {
+      row.hidden = !categoryId;
+    });
+  }
+
+  function renderStandards(templates) {
+    var box = document.getElementById('standardsCatalog');
+    box.replaceChildren();
+    templates.forEach(function (template) {
+      var title = document.createElement('h3');
+      title.textContent = (template.demo_tag || '演示') + ' · ' + template.label + ' · 适用标准';
+      var table = document.createElement('table');
+      var head = document.createElement('tr');
+      ['标准号', '名称', '官方出处', '核对'].forEach(function (label) {
+        var th = document.createElement('th');
+        th.textContent = label;
+        head.appendChild(th);
+      });
+      var thead = document.createElement('thead');
+      thead.appendChild(head);
+      var tbody = document.createElement('tbody');
+      (template.standards || []).forEach(function (standard) {
+        var tr = document.createElement('tr');
+        var numberCell = document.createElement('td');
+        numberCell.textContent = standard.number || '';
+        var nameCell = document.createElement('td');
+        nameCell.textContent = standard.name || '';
+        var linkCell = document.createElement('td');
+        if (standard.source_url && /^https:\/\/\S+$/.test(standard.source_url)) {
+          var link = document.createElement('a');
+          link.className = 'std';
+          link.href = standard.source_url;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.textContent = standard.source_url;
+          linkCell.appendChild(link);
+        } else {
+          linkCell.textContent = standard.source_url || '';
+        }
+        var checkCell = document.createElement('td');
+        checkCell.textContent = standard.check || '';
+        tr.appendChild(numberCell);
+        tr.appendChild(nameCell);
+        tr.appendChild(linkCell);
+        tr.appendChild(checkCell);
+        var note = document.createElement('tr');
+        var noteCell = document.createElement('td');
+        noteCell.colSpan = 4;
+        noteCell.textContent = standard.note || '';
+        note.appendChild(noteCell);
+        tbody.appendChild(tr);
+        tbody.appendChild(note);
+      });
+      table.appendChild(thead);
+      table.appendChild(tbody);
+      box.appendChild(title);
+      box.appendChild(table);
+    });
+  }
+
+  function fillReportOptions(templates) {
+    var select = document.querySelector('#screen-submit [name="report_demo"]');
+    if (!select) return;
+    while (select.options.length > 1) select.remove(1);
+    templates.forEach(function (template) {
+      var report = template.report_demo;
+      if (!report) return;
+      var option = document.createElement('option');
+      option.value = report.id;
+      var labels = Array.isArray(report.labels) ? report.labels.join('，') : '';
+      option.textContent = template.label + '演示报告（' + labels + '）';
+      select.appendChild(option);
+    });
+  }
+
+  async function loadDemoCatalog() {
+    var box = document.getElementById('standardsCatalog');
+    try {
+      var response = await fetch('/api/demo/templates', { cache: 'no-store' });
+      var payload = await response.json();
+      if (!response.ok || !payload || !Array.isArray(payload.templates)) {
+        box.textContent = '标准目录没有加载成功。';
+        return;
+      }
+      demoCatalog = payload;
+      renderStandards(payload.templates);
+      fillReportOptions(payload.templates);
+    } catch (err) {
+      box.textContent = '标准目录没有加载成功。';
+    }
+  }
+
+  async function refreshMatch() {
+    var input = document.querySelector('#screen-submit [name="standard"]');
+    var status = document.getElementById('matchStatus');
+    var standard = input ? input.value.trim() : '';
+    currentMatch = null;
+    setCategoryVisibility(null);
+    status.hidden = false;
+    if (!standard) {
+      status.textContent = '请先填写执行标准。匹配到已核对类目后，才会展开该类目字段。';
+      return;
+    }
+    var response;
+    try {
+      response = await fetch('/api/demo/match?standard=' + encodeURIComponent(standard), { cache: 'no-store' });
+    } catch (err) {
+      status.textContent = '标准目录暂时读不到。这次提交不会写入类目申报。';
+      return;
+    }
+    var payload = null;
+    try {
+      payload = await response.json();
+    } catch (err) {
+      payload = null;
+    }
+    if (!response.ok || !payload) {
+      status.textContent = '标准目录暂时读不到。这次提交不会写入类目申报。';
+      return;
+    }
+    var listed = payload.standard || {};
+    if (payload.category_id && listed.check === '已核对') {
+      currentMatch = payload;
+      setCategoryVisibility(payload.category_id);
+      status.textContent = '已匹配类目：' + payload.category_label + '。标准号 ' + listed.number + '，名称 ' + listed.name + '。核对结果 ' + listed.check + '。';
+      return;
+    }
+    status.textContent = '未展开类目字段。核对结果：' + (listed.check || '待确认') + '。' + (listed.note || '');
+  }
+
+  async function applyTemplate(templateId) {
+    if (!demoCatalog || !Array.isArray(demoCatalog.templates)) {
+      document.getElementById('matchStatus').hidden = false;
+      document.getElementById('matchStatus').textContent = '标准目录还没有加载，模板暂时不能填入。';
+      return;
+    }
+    var template = null;
+    demoCatalog.templates.forEach(function (item) {
+      if (item.id === templateId) template = item;
+    });
+    if (!template || !template.prefill) return;
+    Object.keys(template.prefill).forEach(function (name) {
+      var field = document.querySelector('#screen-submit [name="' + name + '"]');
+      if (field) field.value = template.prefill[name];
+    });
+    var report = document.querySelector('#screen-submit [name="report_demo"]');
+    if (report) report.value = '';
+    await refreshMatch();
+  }
 
   function authHeaders() {
     var token = document.getElementById('token').value.trim();
@@ -567,11 +753,37 @@
     errorEl.hidden = true;
     okEl.textContent = '';
     errorEl.textContent = '';
+    await refreshMatch();
+    if (currentMatch && currentMatch.category_id === 'garbage_bag') {
+      ['material', 'size', 'weight', 'fabric', 'thickness'].forEach(function (name) {
+        var legacy = document.querySelector('#screen-submit [name="' + name + '"]');
+        if (legacy && !String(legacy.value || '').trim()) {
+          legacy.value = '演示占位，不作为垃圾袋核验项';
+        }
+      });
+    }
     var body = {};
     Object.keys(FIELD_MAP).forEach(function (formName) {
       var field = document.querySelector('#screen-submit [name="' + formName + '"]');
       body[FIELD_MAP[formName]] = field ? field.value : '';
     });
+    if (currentMatch && currentMatch.category_id) {
+      var params = {};
+      (currentMatch.fields || []).forEach(function (field) {
+        var input = document.querySelector('#screen-submit [name="' + field.form + '"]');
+        params[field.key] = input ? input.value : '';
+      });
+      var claimsField = document.querySelector('#screen-submit [name="claims"]');
+      body.demo_declaration = {
+        category_id: currentMatch.category_id,
+        claims: claimsField ? claimsField.value : '',
+        category_params: params
+      };
+      var reportField = document.querySelector('#screen-submit [name="report_demo"]');
+      if (reportField && reportField.value) {
+        body.demo_declaration.report_demo_id = reportField.value;
+      }
+    }
     submitBtn.disabled = true;
     try {
       var response;
@@ -611,7 +823,15 @@
   document.getElementById('reloadList').addEventListener('click', loadProducts);
   document.getElementById('submitBtn').addEventListener('click', submitProduct);
   document.getElementById('token').addEventListener('change', loadProducts);
+  document.getElementById('matchStandard').addEventListener('click', refreshMatch);
+  document.querySelector('#screen-submit [name="standard"]').addEventListener('change', refreshMatch);
+  document.getElementById('demoTemplates').addEventListener('click', function (event) {
+    var button = event.target.closest('[data-template]');
+    if (!button) return;
+    applyTemplate(button.getAttribute('data-template'));
+  });
   loadProducts();
+  loadDemoCatalog();
 </script>
 </body>
 </html>

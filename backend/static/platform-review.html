@@ -177,6 +177,16 @@
   .btn[hidden],
   .hint[hidden] { display: none !important; }
   #reloadList { height: 32px; }
+  .subhead { font-size: 13px; font-weight: 700; margin: 16px 0 8px; }
+  .subhead:first-child { margin-top: 0; }
+  .label-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; }
+  .label-row span {
+    font-size: 11px;
+    font-weight: 700;
+    border: 1px solid #161616;
+    border-radius: 4px;
+    padding: 2px 8px;
+  }
 </style>
 </head>
 <body>
@@ -190,7 +200,7 @@
     <div class="demo-tag">本地测试入口</div>
   </header>
   <div class="content">
-    <p class="lead">本页用仓库里的 reviewer 测试令牌读取待审核商品，并调用审核通过接口。列表来自本地接口。通过后，该商品从待审核列表消失，并出现在运营选品页的可选列表里。不接真实账号、真实检测、真实结算。本页不提供驳回。</p>
+    <p class="lead">本页用仓库里的 reviewer 测试令牌读取待审核商品，并调用审核通过接口。列表来自本地接口。核验对象是商家申报的执行标准、商品类目、类目专属参数和声明。检测报告由商家选填，平台只展示，不是通过的前置条件。通过只表示商品信息核验通过，不生成检测结论。不接真实账号、真实检测、真实结算。本页不提供驳回。</p>
 
     <div class="card">
       <h2>待审核列表</h2>
@@ -212,13 +222,22 @@
     <div class="card detail" id="detailCard" hidden>
       <h2>提交信息</h2>
       <div class="body">
+        <h3 class="subhead">商家申报（本次核验对象）</h3>
+        <p class="hint" id="declarationNote"></p>
+        <table class="kv" id="declarationTable"></table>
+        <h3 class="subhead">原有商品字段</h3>
         <table class="kv" id="detailTable"></table>
+        <h3 class="subhead">检测报告（与核验结果分开）</h3>
+        <p class="hint" id="reportNote"></p>
+        <div class="label-row" id="reportLabels"></div>
+        <table class="kv" id="reportTable"></table>
       </div>
     </div>
 
     <div class="actions">
       <button type="button" class="btn ok" id="passBtn" hidden>通过</button>
     </div>
+    <p class="hint">通过只记录商品信息核验，不生成检测结论。检测报告不是通过的前置条件。</p>
     <div class="hint ok" id="approveOk" hidden></div>
     <div class="hint error" id="approveError" hidden></div>
   </div>
@@ -254,9 +273,49 @@
     return '服务不可用，请求没有成功。';
   }
 
+  function addRow(table, label, value) {
+    var tr = document.createElement('tr');
+    var keyCell = document.createElement('td');
+    keyCell.className = 'k';
+    keyCell.textContent = label;
+    var valueCell = document.createElement('td');
+    valueCell.className = 'v';
+    valueCell.textContent = value == null ? '' : String(value);
+    tr.appendChild(keyCell);
+    tr.appendChild(valueCell);
+    table.appendChild(tr);
+  }
+
+  function addLinkRow(table, label, url) {
+    var tr = document.createElement('tr');
+    var keyCell = document.createElement('td');
+    keyCell.className = 'k';
+    keyCell.textContent = label;
+    var valueCell = document.createElement('td');
+    valueCell.className = 'v';
+    if (url && /^https:\/\/\S+$/.test(url)) {
+      var link = document.createElement('a');
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = url;
+      valueCell.appendChild(link);
+    } else {
+      valueCell.textContent = url == null ? '' : String(url);
+    }
+    tr.appendChild(keyCell);
+    tr.appendChild(valueCell);
+    table.appendChild(tr);
+  }
+
   function hideDetail() {
     document.getElementById('detailCard').hidden = true;
     document.getElementById('detailTable').replaceChildren();
+    document.getElementById('declarationTable').replaceChildren();
+    document.getElementById('declarationNote').textContent = '';
+    document.getElementById('reportTable').replaceChildren();
+    document.getElementById('reportLabels').replaceChildren();
+    document.getElementById('reportNote').textContent = '';
     document.getElementById('passBtn').hidden = true;
   }
 
@@ -275,7 +334,61 @@
     errorEl.textContent = '';
   }
 
+  function showDeclaration(product) {
+    var table = document.getElementById('declarationTable');
+    var note = document.getElementById('declarationNote');
+    table.replaceChildren();
+    var declaration = product.declaration;
+    if (!declaration) {
+      note.textContent = '这件商品没有单独的类目申报。原有字段仍可审核通过。通过不是检测结论。';
+      return;
+    }
+    note.textContent = '平台核验下面这些商家申报。核验通过不是检测结论。';
+    addRow(table, '执行标准', declaration.execution_standard);
+    addRow(table, '标准号', declaration.standard_number);
+    addRow(table, '标准名称', declaration.standard_name);
+    addLinkRow(table, '官方出处', declaration.standard_source_url);
+    addRow(table, '标准核对', declaration.standard_check);
+    addRow(table, '核对说明', declaration.standard_note);
+    addRow(table, '商品类目', declaration.category_label);
+    addRow(table, '演示标记', declaration.demo_tag);
+    var params = Array.isArray(declaration.category_params) ? declaration.category_params : [];
+    params.forEach(function (param) {
+      addRow(table, param && param.label ? param.label : '类目参数', param ? param.value : '');
+    });
+    addRow(table, '声明', declaration.claims);
+  }
+
+  function showReport(product) {
+    var table = document.getElementById('reportTable');
+    var note = document.getElementById('reportNote');
+    var labels = document.getElementById('reportLabels');
+    table.replaceChildren();
+    labels.replaceChildren();
+    var report = product.declaration && product.declaration.report;
+    if (!report) {
+      note.textContent = '商家未提供检测报告。平台只负责展示商家提供的报告。没有报告也可以核验通过，核验通过不生成检测结论。';
+      return;
+    }
+    note.textContent = '以下内容由商家提供，平台只展示，不把它写成检测结论，也不把它当作通过条件。';
+    var marks = Array.isArray(report.labels) ? report.labels : [];
+    marks.forEach(function (mark) {
+      var chip = document.createElement('span');
+      chip.textContent = mark == null ? '' : String(mark);
+      labels.appendChild(chip);
+    });
+    addRow(table, '标题', report.title);
+    addRow(table, '演示对象', report.demo_subject);
+    var rows = Array.isArray(report.rows) ? report.rows : [];
+    rows.forEach(function (row) {
+      addRow(table, row && row.label ? row.label : '报告项', row ? row.value : '');
+    });
+    addRow(table, '摘录', report.excerpt);
+  }
+
   function showDetail(product) {
+    showDeclaration(product);
+    showReport(product);
     var table = document.getElementById('detailTable');
     table.replaceChildren();
     FIELDS.forEach(function (pair) {

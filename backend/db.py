@@ -11,6 +11,26 @@ from pathlib import Path
 MIGRATION_VERSION = "001_init"
 MIGRATION_SQL = Path(__file__).resolve().parent / "migrations" / "001_init.sql"
 
+# Additive table for demo declarations. It is not a new schema_migrations
+# version and it does not add columns to products: those two shapes are
+# already locked by the local tests. init_db creates it again if missing.
+PRODUCT_DECLARATIONS_DDL = """
+CREATE TABLE IF NOT EXISTS product_declarations (
+    product_id INTEGER PRIMARY KEY REFERENCES products (id),
+    category_id TEXT NOT NULL,
+    category_label TEXT NOT NULL,
+    execution_standard TEXT NOT NULL,
+    standard_number TEXT NOT NULL,
+    standard_name TEXT NOT NULL,
+    standard_source_url TEXT NOT NULL,
+    standard_check TEXT NOT NULL CHECK (standard_check IN ('已核对', '待确认')),
+    standard_note TEXT NOT NULL,
+    category_params_json TEXT NOT NULL,
+    claims TEXT NOT NULL,
+    report_json TEXT
+)
+"""
+
 
 def utc_now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -87,6 +107,10 @@ def _is_locked(exc: BaseException) -> bool:
     return isinstance(exc, sqlite3.OperationalError) and "locked" in str(exc).lower()
 
 
+def ensure_product_declarations(connection: sqlite3.Connection) -> None:
+    connection.execute(PRODUCT_DECLARATIONS_DDL)
+
+
 def init_db(db_path: str) -> None:
     """Apply migration 001 if it has not been recorded. Safe to run again.
 
@@ -113,6 +137,7 @@ def init_db(db_path: str) -> None:
                 statements,
                 utc_now(),
             )
+            ensure_product_declarations(connection)
             return
         except sqlite3.OperationalError as exc:
             if not _is_locked(exc) or time.monotonic() >= deadline:

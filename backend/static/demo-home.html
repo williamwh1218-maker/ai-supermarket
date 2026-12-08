@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>本地 AI 超市演示</title>
+<style>
+  body { font-family: sans-serif; margin: 24px; color: #161616; background: #f6f7f8; }
+  main { max-width: 720px; }
+  p, li { line-height: 1.6; }
+  a.entry {
+    display: block;
+    margin: 8px 0;
+    padding: 12px 14px;
+    background: #fff;
+    border: 1px solid #e4e4e4;
+    border-radius: 12px;
+    color: #161616;
+    text-decoration: none;
+    font-weight: 700;
+  }
+  .tag { font-weight: 400; color: #6b6b6b; font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>本地 AI 超市演示</h1>
+  <p class="tag">演示资料，非真实商品。不接真实账号、真实检测或真实结算。</p>
+  <p>演示有两条路径。</p>
+  <h2>路径一 · 商家提报到平台核验</h2>
+  <a class="entry" href="/merchant?page=submit">商家动态提报</a>
+  <a class="entry" href="/platform/review">平台商品信息核验</a>
+  <h2>路径二 · 顾客固定推荐</h2>
+  <a class="entry" href="/customer/chat">顾客固定 AI 推荐对话</a>
+  <ol>
+    <li>商家选择抹布或垃圾袋演示模板，先填执行标准，匹配类目后再填该类目字段，然后提交。</li>
+    <li>平台待审详情核验执行标准、类目、类目参数和声明。检测报告单独显示，不作为通过条件。</li>
+    <li>顾客页播放固定推荐对话。商品是演示数据，一次回复最多四件，不读取商家待审列表。</li>
+  </ol>
+</main>
+</body>
+</html>

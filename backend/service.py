@@ -5,10 +5,12 @@ Customer reads do not write. All writes go to SQLite.
 
 from __future__ import annotations
 
+import json
 import math
 import sqlite3
 
 from backend.db import transaction, utc_now
+from backend.demo_catalog import match_execution_standard, report_by_id, template_by_id
 
 PRODUCT_COLUMNS = (
     "id",
@@ -141,8 +143,148 @@ def _clean_note(body: dict) -> str | None:
     return text
 
 
+DECLARATION_KEYS = ("category_id", "claims", "category_params", "report_demo_id")
+
+
+def _clean_declaration(body: dict, execution_standard: str) -> dict | None:
+    if "demo_declaration" not in body or body["demo_declaration"] is None:
+        return None
+    raw = body["demo_declaration"]
+    if not isinstance(raw, dict):
+        raise ApiError(400, "validation_error", "字段 demo_declaration 必须是对象")
+    unknown = [key for key in raw if key not in DECLARATION_KEYS]
+    if unknown:
+        raise ApiError(400, "validation_error", "demo_declaration 含有不能写入的字段")
+    for key in ("category_id", "claims", "category_params"):
+        if key not in raw:
+            raise ApiError(400, "validation_error", f"demo_declaration 缺少字段 {key}")
+    category_id = _require_text(raw["category_id"], "category_id")
+    claims = _require_text(raw["claims"], "claims")
+    params = raw["category_params"]
+    if not isinstance(params, dict):
+        raise ApiError(400, "validation_error", "字段 category_params 必须是对象")
+    template = template_by_id(category_id)
+    if template is None:
+        raise ApiError(400, "validation_error", "未知的商品类目")
+    match = match_execution_standard(execution_standard)
+    if match["category_id"] != category_id or match["standard"]["check"] != "已核对":
+        raise ApiError(
+            400,
+            "validation_error",
+            "执行标准未匹配到已核对类目，不能写入类目申报",
+        )
+    expected = [field["key"] for field in template["fields"]]
+    if set(params) != set(expected):
+        raise ApiError(400, "validation_error", "类目参数与该类目字段不一致")
+    cleaned_params = []
+    for field in template["fields"]:
+        cleaned_params.append(
+            {
+                "key": field["key"],
+                "label": field["label"],
+                "value": _require_text(params[field["key"]], field["key"]),
+            }
+        )
+    report = None
+    if "report_demo_id" in raw and raw["report_demo_id"] is not None:
+        report_id = _require_text(raw["report_demo_id"], "report_demo_id")
+        report = report_by_id(report_id)
+        if report is None:
+            raise ApiError(400, "validation_error", "未知的演示报告")
+    standard = match["standard"]
+    return {
+        "category_id": category_id,
+        "category_label": template["label"],
+        "demo_tag": template["demo_tag"],
+        "execution_standard": execution_standard.strip(),
+        "standard_number": standard["number"],
+        "standard_name": standard["name"],
+        "standard_source_url": standard["source_url"],
+        "standard_check": standard["check"],
+        "standard_note": standard["note"],
+        "category_params": cleaned_params,
+        "claims": claims,
+        "report": report,
+        "verification_target": ["执行标准", "商品类目", "类目专属参数", "声明"],
+        "report_required_for_verification": False,
+        "verification_creates_detection": False,
+    }
+
+
+def _declaration_from_row(row: sqlite3.Row) -> dict:
+    report = json.loads(row["report_json"]) if row["report_json"] else None
+    return {
+        "category_id": row["category_id"],
+        "category_label": row["category_label"],
+        "demo_tag": "演示",
+        "execution_standard": row["execution_standard"],
+        "standard_number": row["standard_number"],
+        "standard_name": row["standard_name"],
+        "standard_source_url": row["standard_source_url"],
+        "standard_check": row["standard_check"],
+        "standard_note": row["standard_note"],
+        "category_params": json.loads(row["category_params_json"]),
+        "claims": row["claims"],
+        "report": report,
+        "verification_target": ["执行标准", "商品类目", "类目专属参数", "声明"],
+        "report_required_for_verification": False,
+        "verification_creates_detection": False,
+    }
+
+
+def _load_declarations(connection: sqlite3.Connection, product_ids: list[int]) -> dict[int, dict]:
+    if not product_ids:
+        return {}
+    placeholders = ", ".join("?" for _ in product_ids)
+    rows = connection.execute(
+        f"""
+        SELECT * FROM product_declarations
+        WHERE product_id IN ({placeholders})
+        """,
+        product_ids,
+    ).fetchall()
+    return {int(row["product_id"]): _declaration_from_row(row) for row in rows}
+
+
+def with_declarations(connection: sqlite3.Connection, products: list[dict]) -> list[dict]:
+    mapping = _load_declarations(connection, [int(item["id"]) for item in products])
+    annotated = []
+    for product in products:
+        item = dict(product)
+        item["declaration"] = mapping.get(int(product["id"]))
+        annotated.append(item)
+    return annotated
+
+
+def _insert_declaration(connection: sqlite3.Connection, product_id: int, declaration: dict) -> None:
+    connection.execute(
+        """
+        INSERT INTO product_declarations (
+            product_id, category_id, category_label, execution_standard,
+            standard_number, standard_name, standard_source_url, standard_check,
+            standard_note, category_params_json, claims, report_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            product_id,
+            declaration["category_id"],
+            declaration["category_label"],
+            declaration["execution_standard"],
+            declaration["standard_number"],
+            declaration["standard_name"],
+            declaration["standard_source_url"],
+            declaration["standard_check"],
+            declaration["standard_note"],
+            json.dumps(declaration["category_params"], ensure_ascii=False),
+            declaration["claims"],
+            json.dumps(declaration["report"], ensure_ascii=False) if declaration["report"] else None,
+        ),
+    )
+
+
 def create_product(connection: sqlite3.Connection, merchant_id: str, body: dict) -> dict:
     fields = _clean_product_fields(body)
+    declaration = _clean_declaration(body, fields["standard"])
     now = utc_now()
     with transaction(connection):
         cursor = connection.execute(
@@ -172,11 +314,16 @@ def create_product(connection: sqlite3.Connection, merchant_id: str, body: dict)
                 now,
             ),
         )
+        product_id = int(cursor.lastrowid)
+        if declaration is not None:
+            _insert_declaration(connection, product_id, declaration)
         row = connection.execute(
             "SELECT * FROM products WHERE id = ?",
-            (cursor.lastrowid,),
+            (product_id,),
         ).fetchone()
-    return product_dict(row)
+    product = product_dict(row)
+    product["declaration"] = declaration
+    return product
 
 
 def list_products_for_merchant(connection: sqlite3.Connection, merchant_id: str) -> list[dict]:
@@ -184,7 +331,7 @@ def list_products_for_merchant(connection: sqlite3.Connection, merchant_id: str)
         "SELECT * FROM products WHERE merchant_id = ? ORDER BY id ASC",
         (merchant_id,),
     ).fetchall()
-    return [product_dict(row) for row in rows]
+    return with_declarations(connection, [product_dict(row) for row in rows])
 
 
 def get_product_for_merchant(
@@ -196,7 +343,7 @@ def get_product_for_merchant(
     ).fetchone()
     if row is None:
         raise ApiError(404, "not_found", "商品不存在")
-    return product_dict(row)
+    return with_declarations(connection, [product_dict(row)])[0]
 
 
 def list_pending_products(connection: sqlite3.Connection) -> list[dict]:
@@ -207,7 +354,7 @@ def list_pending_products(connection: sqlite3.Connection) -> list[dict]:
         ORDER BY id ASC
         """
     ).fetchall()
-    return [product_dict(row) for row in rows]
+    return with_declarations(connection, [product_dict(row) for row in rows])
 
 
 CUSTOMER_FIELDS = (

@@ -19,11 +19,19 @@ python3 -m backend.server --db data/supermarket.sqlite --host 127.0.0.1 --port 8
 
 默认只绑定 `127.0.0.1`。数据库路径可用 `--db` 或环境变量 `SQLITE_PATH`。
 
-运营选品页：`http://127.0.0.1:8080/operator/select`。页面只根据列表里的 `selected_at` 禁用「选品」按钮。
+演示首页：`http://127.0.0.1:8080/`。首页只有商家提报、平台核验、顾客固定推荐对话这几项入口，不放运营选品入口，也不把运营选品写成演示步骤。
+
+商家提报页：`http://127.0.0.1:8080/merchant?page=submit`。页面提供抹布、垃圾袋两套标成「演示」的模板。先填执行标准，再请求 `GET /api/demo/match?standard=`。只有目录里「已核对」且适用于该类目的标准会展开类目字段。标准号、名称、官方出处和「待确认」来自 `GET /api/demo/templates`。检测报告是选填，只能选用目录里的演示报告。
+
+平台审核页：`http://127.0.0.1:8080/platform/review`。待审详情展示商家申报的执行标准、类目、类目参数和声明。报告单独展示，并带「模拟资料」「商家提供 · 平台仅展示」。没有报告也可以通过。通过不会写入检测结论。
+
+顾客固定对话：`http://127.0.0.1:8080/customer/chat`。页面只请求 `GET /api/demo/customer-chat`。每次回复最多 4 件商品，数据写在 `backend/demo_catalog.py`，不查商品表。
+
+运营选品页仍是 `http://127.0.0.1:8080/operator/select`。页面只根据列表里的 `selected_at` 禁用「选品」按钮。`GET /api/products/selection` 和 `POST /api/platform/products/{id}/select` 的字段与调用方式和原来相同，不返回类目申报。
 
 商家后台页：`http://127.0.0.1:8080/merchant`。默认令牌是 `local-test-merchant`。商品提报表单把页面字段 `qty`、`spec`、`source`、`size`、`thickness` 分别提交为 `quantity`、`specification`、`source_statement`、`dimensions`、`wet_thickness`，其余字段按 API 原名提交。成功后页面显示返回的商品编号和 `pending` 状态，并重新请求 `GET /api/merchant/products`。列表只显示当前令牌对应商家的商品。401、403、400 以及服务不可用时只显示错误，不显示成功。核验状态、订单列表仍是界面示意。顾客侧静态原型（`index.html`、`select-layout.html` 等）仍然不接这个 API。
 
-平台审核页：`http://127.0.0.1:8080/platform/review`。默认令牌是 `local-test-reviewer`。页面请求 `GET /api/platform/products?status=pending`，点击「通过」后请求 `POST /api/platform/products/{id}/approve`，请求体为 `{}`。成功后显示商品编号和 `approved`，并重新加载待审核列表，该商品不再出现在待审核列表，随后出现在运营选品页。缺少令牌、令牌无法识别、角色不对、重复通过，以及服务不可用时，只显示错误，不显示成功。重复通过时页面显示接口返回的冲突说明，不新增审核记录。本页不提供驳回。根目录 `platform-review-layout.html` 仍是界面示意，不接这个 API。
+平台审核页：`http://127.0.0.1:8080/platform/review`。默认令牌是 `local-test-reviewer`。页面请求 `GET /api/platform/products?status=pending`，点击「通过」后请求 `POST /api/platform/products/{id}/approve`，请求体为 `{}`。成功后显示商品编号和 `approved`，并重新加载待审核列表，该商品不再出现在待审核列表。审核通过的商品仍会出现在运营选品接口里，但演示首页不提供该入口。缺少令牌、令牌无法识别、角色不对、重复通过，以及服务不可用时，只显示错误，不显示成功。重复通过时页面显示接口返回的冲突说明，不新增审核记录。本页不提供驳回。根目录 `platform-review-layout.html` 仍是界面示意，不接这个 API。
 
 顾客选品页：`http://127.0.0.1:8080/customer/select`。页面请求 `GET /api/customer/products`，只渲染已经审核通过且已选品的商品。卡片字段是名称、品牌、价格、规格、产品特点和来源，都来自数据库。列表为空时显示「暂无已入选商品」。请求失败、响应不是成功 JSON，或 `products` 不是数组时，只显示错误，不填入商品。商品文本用文本节点写入，不把商品字段当成 HTML。点击「选择这件」只在本页记下这次选择，不创建订单，也不调用支付、库存、物流或检测。这个接口不使用令牌。根目录 `index.html` 和 `select-layout.html` 仍是界面示意，不接这个 API。
 
@@ -119,6 +127,45 @@ python3 -m unittest discover -s tests -t . -v
 运营选品。角色：`platform_operator`。商品必须已经是 `approved`。成功时插入一行 `selections`。
 
 未通过：`409`，`error.code` 为 `not_approved`，不插入选品行。已经选过：`409`，`error.code` 为 `already_selected`，不插入第二行。
+
+### `GET /api/demo/templates`
+
+不需要令牌。返回抹布、垃圾袋两套演示模板，以及每套模板核对过的标准。`check` 为 `已核对` 或 `待确认`。`applicable` 为 true 的已核对标准才会在匹配接口里打开类目字段。
+
+### `GET /api/demo/match?standard=`
+
+不需要令牌。按标准号匹配类目。比较时忽略空格和大小写。匹配不到、或该标准号在目录里是待确认时，`category_id` 为 null，`standard.check` 为 `待确认`，`fields` 为空。
+
+### `GET /api/demo/customer-chat`
+
+不需要令牌。返回固定对话。不读取商品表，也不读取审核结果。每个带 `products` 的回复最多 4 件。`scene_label` 是脚本原文，可以是 `已检测（模拟）`、`未检测（模拟）` 或 null。它不由 `report` 是否存在推算。有报告时，`report.labels` 含 `模拟资料` 和 `商家提供 · 平台仅展示`。
+
+### 类目申报
+
+`POST /api/merchant/products` 仍要求原来的全部字段。可以额外带 `demo_declaration`：
+
+```json
+{
+  "demo_declaration": {
+    "category_id": "cleaning_cloth",
+    "claims": "商家声明：供厨房台面反复擦拭。此为申报声明，不是检测结论。",
+    "category_params": {
+      "material": "超细纤维（演示）",
+      "dimensions": "30 × 30 cm",
+      "weight": "约 40 g/片（演示）",
+      "fabric": "超细纤维织物（演示）",
+      "wet_thickness": "约 0.2 cm（演示）"
+    },
+    "report_demo_id": "cleaning-cloth-report"
+  }
+}
+```
+
+`report_demo_id` 可以省略。服务端只用商品里的 `standard` 做匹配，不接受客户端自己写的核对结果。标准对不上类目时返回 `400`，不插入商品。报告内容由服务端按演示目录抄入，并固定带上那两句标注。
+
+商家读取和待审列表里的商品会多一个 `declaration`。没有申报时为 null。审核通过接口和选品接口的商品对象不带这个字段。`product_reviews.decision` 仍只是 `approved`，不会变成检测结论。
+
+类目申报存在 `product_declarations`。`products` 的列没有增加。这张表由 `init_db` 在迁移 001 之后补建，因此 `schema_migrations` 仍只有 `001_init`。
 
 ### `GET /api/customer/products`
 

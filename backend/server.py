@@ -18,6 +18,7 @@ from urllib.parse import parse_qs, urlparse
 
 from backend.auth import ROLE_MERCHANT, ROLE_OPERATOR, ROLE_REVIEWER, TEST_TOKENS
 from backend.db import connect, init_db
+from backend.demo_catalog import customer_chat, match_execution_standard, public_templates
 from backend.service import (
     ApiError,
     approve_product,
@@ -35,6 +36,8 @@ OPERATOR_PAGE = Path(__file__).resolve().parent / "static" / "operator-select.ht
 MERCHANT_PAGE = Path(__file__).resolve().parent / "static" / "merchant.html"
 PLATFORM_REVIEW_PAGE = Path(__file__).resolve().parent / "static" / "platform-review.html"
 CUSTOMER_PAGE = Path(__file__).resolve().parent / "static" / "customer-select.html"
+DEMO_HOME_PAGE = Path(__file__).resolve().parent / "static" / "demo-home.html"
+CUSTOMER_CHAT_PAGE = Path(__file__).resolve().parent / "static" / "customer-chat.html"
 APPROVE_PATH = re.compile(r"^/api/platform/products/(\d+)/approve$")
 SELECT_PATH = re.compile(r"^/api/platform/products/(\d+)/select$")
 MERCHANT_PRODUCT_PATH = re.compile(r"^/api/merchant/products/(\d+)$")
@@ -184,6 +187,37 @@ class Handler(BaseHTTPRequestHandler):
             if self.command != "GET":
                 raise ApiError(405, "method_not_allowed", "不支持的方法")
             self._send_html(CUSTOMER_PAGE.read_text(encoding="utf-8"))
+            return
+
+        if path in ("/", "/demo"):
+            if self.command != "GET":
+                raise ApiError(405, "method_not_allowed", "不支持的方法")
+            self._send_html(DEMO_HOME_PAGE.read_text(encoding="utf-8"))
+            return
+
+        if path == "/customer/chat":
+            if self.command != "GET":
+                raise ApiError(405, "method_not_allowed", "不支持的方法")
+            self._send_html(CUSTOMER_CHAT_PAGE.read_text(encoding="utf-8"))
+            return
+
+        if path == "/api/demo/templates":
+            if self.command != "GET":
+                raise ApiError(405, "method_not_allowed", "不支持的方法")
+            self._send(200, public_templates())
+            return
+
+        if path == "/api/demo/match":
+            if self.command != "GET":
+                raise ApiError(405, "method_not_allowed", "不支持的方法")
+            raw_standard = query.get("standard", [""])[0]
+            self._send(200, match_execution_standard(raw_standard))
+            return
+
+        if path == "/api/demo/customer-chat":
+            if self.command != "GET":
+                raise ApiError(405, "method_not_allowed", "不支持的方法")
+            self._send(200, customer_chat())
             return
 
         raise ApiError(404, "not_found", "接口不存在")

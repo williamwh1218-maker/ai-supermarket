@@ -18,7 +18,7 @@
     display: flex;
     align-items: stretch;
     min-height: 100vh;
-    width: 1440px;
+    width: min(1440px, 100%);
     margin: 0 auto;
     background: #F6F7F8;
   }
@@ -55,11 +55,13 @@
     padding: 10px 12px;
     border-radius: 8px;
   }
+  nav.side a:hover { background: rgba(255,255,255,.08); }
   nav.side a.active {
     background: #fff;
     color: #161616;
     font-weight: 700;
   }
+  nav.side a.active:hover { background: #fff; }
   .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   header.top {
     min-height: 64px;
@@ -114,8 +116,44 @@
     background: #fff;
     color: #161616;
     font: 500 12px "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
+    cursor: pointer;
   }
   .chip.on { background: #161616; color: #fff; border-color: #161616; }
+  #demoTemplates { margin-bottom: 4px; }
+  #demoTemplates .chip { height: 40px; padding: 0 16px; font-size: 13px; font-weight: 700; }
+  ol.flow {
+    display: flex;
+    gap: 8px;
+    list-style: none;
+    margin: 0 0 16px;
+    padding: 0;
+    flex-wrap: wrap;
+  }
+  ol.flow li {
+    font-size: 12px;
+    font-weight: 700;
+    color: #6B6B6B;
+    background: #fff;
+    border: 1px solid #E4E4E4;
+    border-radius: 999px;
+    padding: 6px 12px;
+  }
+  ol.flow li.on { background: #161616; color: #fff; border-color: #161616; }
+  table.kv tr.section td {
+    padding: 18px 0 4px;
+    border-bottom: 0;
+    font-size: 12px;
+    font-weight: 700;
+    color: #161616;
+  }
+  table.kv tr.section td span {
+    display: block;
+    margin-top: 2px;
+    font-weight: 400;
+    color: #6B6B6B;
+  }
+  #screen-submit tr.report-row td { background: #FBFBF8; }
+  #screen-submit tr.report-row td.k { color: #6B6B6B; }
   table.grid {
     width: 100%;
     border-collapse: collapse;
@@ -156,7 +194,7 @@
   .ops { display: flex; gap: 8px; flex-wrap: wrap; }
   .linkish, .btn {
     font: 700 12px "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
-    cursor: default;
+    cursor: pointer;
     -webkit-tap-highlight-color: transparent;
   }
   .linkish {
@@ -168,6 +206,7 @@
     padding: 4px 0;
   }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 4px; }
+  .actions a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   .btn {
     height: 40px;
     padding: 0 16px;
@@ -218,8 +257,22 @@
   @media (max-width: 1200px) { .duo { grid-template-columns: 1fr; } }
 
   table.grid tbody tr[hidden] { display: none; }
-  .form-wrap { max-width: 720px; }
-  input.fld, textarea.fld {
+  .form-wrap { max-width: none; }
+  .submit-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .catalog-col { position: sticky; top: 80px; }
+  .catalog-col .body { max-height: calc(100vh - 168px); overflow: auto; }
+  #standardsCatalog a { word-break: break-all; }
+  @media (max-width: 1100px) {
+    .submit-grid { grid-template-columns: 1fr; }
+    .catalog-col { position: static; }
+    .catalog-col .body { max-height: none; }
+  }
+  input.fld, textarea.fld, select.fld {
     width: 100%;
     border: 1px solid #D0D0D0;
     border-radius: 6px;
@@ -229,7 +282,7 @@
     background: #fff;
     outline: none;
   }
-  input.fld:focus, textarea.fld:focus { border-color: #161616; }
+  input.fld:focus, textarea.fld:focus, select.fld:focus { border-color: #161616; }
   textarea.fld { min-height: 64px; resize: vertical; line-height: 1.5; }
   #screen-submit table.kv td.k { width: 140px; padding-top: 12px; }
   .hint[hidden] { display: none !important; }
@@ -245,8 +298,28 @@
     white-space: nowrap;
   }
   header.top .token-label input.fld { width: 220px; }
-  #submitBtn, #reloadList { cursor: pointer; }
-  #reloadList { height: 32px; }
+  #submitBtn, #reloadList, #demoTemplates button, #matchStandard { cursor: pointer; }
+  #reloadList, #matchStandard { height: 32px; }
+  #screen-submit tr[hidden] { display: none; }
+  #standardsCatalog { margin-bottom: 4px; }
+  .std-block { margin-top: 12px; border: 1px solid #EFEFEF; border-radius: 10px; overflow: hidden; background: #fff; }
+  .std-block:first-child { margin-top: 0; }
+  .std-block h3 {
+    font-size: 13px;
+    margin: 0;
+    padding: 10px 12px;
+    background: #F7F7F7;
+    border-bottom: 1px solid #EFEFEF;
+  }
+  .std-item { padding: 10px 12px; border-top: 1px solid #F0F0F0; }
+  .std-item:first-of-type { border-top: 0; }
+  .std-head { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+  .std-num { font-size: 12px; font-weight: 700; line-height: 1.4; }
+  .std-name { margin: 4px 0 0; font-size: 13px; line-height: 1.4; }
+  .std-item a { display: inline-block; margin-top: 4px; font-size: 11px; line-height: 1.45; color: #555; word-break: break-all; }
+  .std-note { margin: 6px 0 0; font-size: 12px; line-height: 1.5; color: #6B6B6B; }
+  #matchStatus { margin-top: 8px; }
+  .filters .btn { margin-left: auto; }
 </style>
 </head>
 <body>
@@ -264,7 +337,7 @@
       <label class="token-label">本地测试令牌
         <input id="token" class="fld" value="local-test-merchant" autocomplete="off">
       </label>
-      <div class="demo-tag">本地测试入口</div>
+      <div class="demo-tag">界面示意，非真实后台</div>
     </header>
     <div class="content">
 
@@ -294,13 +367,32 @@
       </section>
 
       <section id="screen-submit" class="screen">
-        <p class="lead">本页填写一件商品的提报信息，并提交到本地接口。商家一次只提报一个商品。提交成功后会显示返回的商品编号和 pending 状态，并刷新商品列表。执行标准仍是示意占位，不代表真实检测。</p>
-        <p class="lead" style="margin-top:-8px;">执行标准为示意占位 GB/T ××××，不代表真实检测。</p>
-        <div class="form-wrap">
+        <p class="lead">一次提报一件，填完提交到本地接口。先填执行标准，对上已核对的类目，再填这类目自己的字段。对不上，或标准还是待确认，类目字段先不展开。检测报告可以不附；附了也只是演示资料，不拿来当核验条件。提交成功会显示商品编号和 pending，并刷新商品列表。</p>
+        <p class="lead" style="margin-top:-8px;">标准目录写出标准号、名称和官方出处。对不上的标成待确认，不展开类目字段。</p>
+        <ol class="flow" id="submitFlow">
+          <li data-step="template">1 选演示模板</li>
+          <li data-step="standard">2 先填执行标准</li>
+          <li data-step="category">3 再填类目字段</li>
+        </ol>
+        <div class="card">
+          <h2>演示模板</h2>
+          <div class="body">
+            <div class="filters" id="demoTemplates">
+              <button type="button" class="chip" data-template="cleaning_cloth">演示模板 · 抹布</button>
+              <button type="button" class="chip" data-template="garbage_bag">演示模板 · 垃圾袋</button>
+            </div>
+          </div>
+        </div>
+        <div class="submit-grid">
+          <div class="form-wrap">
           <div class="card">
             <h2>商品信息填写表</h2>
             <div class="body">
               <table class="kv">
+                <tr class="section"><td colspan="2">先填执行标准<span>对上已核对类目之后，下面的类目字段才会出来。</span></td></tr>
+                <tr><td class="k">对应执行标准</td><td class="v"><input class="fld" type="text" name="standard" value="" autocomplete="off"></td></tr>
+                <tr><td class="k">匹配类目</td><td class="v"><button type="button" class="btn back" id="matchStandard">匹配类目</button><div class="hint" id="matchStatus" hidden></div></td></tr>
+                <tr class="section"><td colspan="2">商品信息</td></tr>
                 <tr><td class="k">商品名称</td><td class="v"><input class="fld" type="text" name="name" value="" autocomplete="off"></td></tr>
                 <tr><td class="k">品牌</td><td class="v"><input class="fld" type="text" name="brand" value="" autocomplete="off"></td></tr>
                 <tr><td class="k">数量</td><td class="v"><input class="fld" type="text" name="qty" value="" autocomplete="off"></td></tr>
@@ -308,12 +400,20 @@
                 <tr><td class="k">价格</td><td class="v"><input class="fld" type="text" name="price" value="" autocomplete="off"></td></tr>
                 <tr><td class="k">产品特点</td><td class="v"><textarea class="fld" name="features"></textarea></td></tr>
                 <tr><td class="k">来源口径</td><td class="v"><textarea class="fld" name="source"></textarea></td></tr>
-                <tr><td class="k">材质</td><td class="v"><input class="fld" type="text" name="material" value="" autocomplete="off"></td></tr>
-                <tr><td class="k">尺寸</td><td class="v"><input class="fld" type="text" name="size" value="" autocomplete="off"></td></tr>
-                <tr><td class="k">重量</td><td class="v"><input class="fld" type="text" name="weight" value="" autocomplete="off"></td></tr>
-                <tr><td class="k">面料</td><td class="v"><input class="fld" type="text" name="fabric" value="" autocomplete="off"></td></tr>
-                <tr><td class="k">湿水后厚度</td><td class="v"><input class="fld" type="text" name="thickness" value="" autocomplete="off"></td></tr>
-                <tr><td class="k">对应执行标准</td><td class="v"><input class="fld" type="text" name="standard" value="" autocomplete="off"></td></tr>
+                <tr class="section" data-when-matched hidden><td colspan="2">类目字段<span>只填当前对上的这一类。待确认标准不会展开这里。</span></td></tr>
+                <tr data-for-category="cleaning_cloth" hidden><td class="k">材质</td><td class="v"><input class="fld" type="text" name="material" value="" autocomplete="off"></td></tr>
+                <tr data-for-category="cleaning_cloth" hidden><td class="k">尺寸</td><td class="v"><input class="fld" type="text" name="size" value="" autocomplete="off"></td></tr>
+                <tr data-for-category="cleaning_cloth" hidden><td class="k">重量</td><td class="v"><input class="fld" type="text" name="weight" value="" autocomplete="off"></td></tr>
+                <tr data-for-category="cleaning_cloth" hidden><td class="k">面料</td><td class="v"><input class="fld" type="text" name="fabric" value="" autocomplete="off"></td></tr>
+                <tr data-for-category="cleaning_cloth" hidden><td class="k">湿水后厚度</td><td class="v"><input class="fld" type="text" name="thickness" value="" autocomplete="off"></td></tr>
+                <tr data-for-category="garbage_bag" hidden><td class="k">薄膜材质</td><td class="v"><input class="fld" type="text" name="film_material" value="" autocomplete="off"></td></tr>
+                <tr data-for-category="garbage_bag" hidden><td class="k">薄膜厚度</td><td class="v"><input class="fld" type="text" name="film_thickness" value="" autocomplete="off"></td></tr>
+                <tr data-for-category="garbage_bag" hidden><td class="k">袋子尺寸</td><td class="v"><input class="fld" type="text" name="bag_size" value="" autocomplete="off"></td></tr>
+                <tr data-for-category="garbage_bag" hidden><td class="k">标称承重</td><td class="v"><input class="fld" type="text" name="load_capacity" value="" autocomplete="off"></td></tr>
+                <tr data-for-category="garbage_bag" hidden><td class="k">封口方式</td><td class="v"><input class="fld" type="text" name="closure" value="" autocomplete="off"></td></tr>
+                <tr data-when-matched hidden><td class="k">声明</td><td class="v"><textarea class="fld" name="claims"></textarea></td></tr>
+                <tr class="section report-band" data-when-matched hidden><td colspan="2">检测报告，单独放<span>选填。演示资料，不作为核验条件。</span></td></tr>
+                <tr class="report-row" data-when-matched hidden><td class="k">检测报告（选填）</td><td class="v"><select class="fld" name="report_demo"><option value="">不附带检测报告</option></select></td></tr>
               </table>
             </div>
           </div>
@@ -329,6 +429,15 @@
           </div>
           <div class="hint ok" id="submitOk" hidden></div>
           <div class="hint error" id="submitError" hidden></div>
+          </div>
+          <aside class="catalog-col">
+            <div class="card">
+              <h2>标准目录</h2>
+              <div class="body">
+                <div id="standardsCatalog"></div>
+              </div>
+            </div>
+          </aside>
         </div>
       </section>
 
@@ -380,8 +489,8 @@
           </ul>
         </div>
         <div class="actions">
-          <a class="btn back" href="?page=list" style="display:inline-flex;align-items:center;text-decoration:none;">返回商品列表</a>
-          <a class="btn back" href="?page=submit" style="display:inline-flex;align-items:center;text-decoration:none;">去商品提报</a>
+          <a class="btn back" href="?page=list">返回商品列表</a>
+          <a class="btn back" href="?page=submit">去商品提报</a>
         </div>
       </section>
 
@@ -426,8 +535,8 @@
           </div>
         </div>
         <div class="actions">
-          <a class="btn back" href="?page=list" style="display:inline-flex;align-items:center;text-decoration:none;">返回商品列表</a>
-          <a class="btn back" href="?page=submit" style="display:inline-flex;align-items:center;text-decoration:none;">去商品提报</a>
+          <a class="btn back" href="?page=list">返回商品列表</a>
+          <a class="btn back" href="?page=submit">去商品提报</a>
         </div>
       </section>
 
@@ -455,8 +564,8 @@
   const params = new URLSearchParams(location.search);
   const page = ['list','submit','verify','orders'].includes(params.get('page')) ? params.get('page') : 'list';
   const titles = {
-    list: '商家后台 · 商品列表',
-    submit: '商家后台 · 商品提报',
+    list: '商家后台 · 商品列表（示意）',
+    submit: '商家后台 · 商品提报（示意）',
     verify: '商家后台 · 核验状态（示意）',
     orders: '商家后台 · 订单列表（示意）'
   };
@@ -483,6 +592,176 @@
   });
 
   var FIELD_MAP = JSON.parse(document.getElementById('field-map').textContent);
+  var demoCatalog = null;
+  var currentMatch = null;
+
+  function paintFlow(categoryId) {
+    var flow = document.getElementById('submitFlow');
+    if (!flow) return;
+    var templateOn = !!document.querySelector('#demoTemplates .chip.on');
+    var standardField = document.querySelector('#screen-submit [name="standard"]');
+    var hasStandard = !!(standardField && String(standardField.value || '').trim());
+    var steps = { template: templateOn, standard: hasStandard, category: !!categoryId };
+    flow.querySelectorAll('[data-step]').forEach(function (item) {
+      item.classList.toggle('on', !!steps[item.getAttribute('data-step')]);
+    });
+  }
+
+  function setCategoryVisibility(categoryId) {
+    document.querySelectorAll('#screen-submit [data-for-category]').forEach(function (row) {
+      row.hidden = row.getAttribute('data-for-category') !== categoryId;
+    });
+    document.querySelectorAll('#screen-submit [data-when-matched]').forEach(function (row) {
+      row.hidden = !categoryId;
+    });
+    paintFlow(categoryId);
+  }
+
+  function renderStandards(templates) {
+    var box = document.getElementById('standardsCatalog');
+    box.replaceChildren();
+    templates.forEach(function (template) {
+      var block = document.createElement('div');
+      block.className = 'std-block';
+      var title = document.createElement('h3');
+      title.textContent = (template.demo_tag || '演示') + ' · ' + template.label + ' · 适用标准';
+      block.appendChild(title);
+      (template.standards || []).forEach(function (standard) {
+        var item = document.createElement('article');
+        item.className = 'std-item';
+        var head = document.createElement('div');
+        head.className = 'std-head';
+        var number = document.createElement('div');
+        number.className = 'std-num';
+        number.textContent = standard.number || '';
+        var badge = document.createElement('span');
+        badge.className = 'badge ' + (standard.check === '已核对' ? 'done' : 'wait');
+        badge.textContent = standard.check || '';
+        head.appendChild(number);
+        head.appendChild(badge);
+        var name = document.createElement('p');
+        name.className = 'std-name';
+        name.textContent = standard.name || '';
+        item.appendChild(head);
+        item.appendChild(name);
+        if (standard.source_url && /^https:\/\/\S+$/.test(standard.source_url)) {
+          var link = document.createElement('a');
+          link.className = 'std';
+          link.href = standard.source_url;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.textContent = standard.source_url;
+          item.appendChild(link);
+        } else if (standard.source_url) {
+          var plain = document.createElement('p');
+          plain.className = 'std-note';
+          plain.textContent = standard.source_url;
+          item.appendChild(plain);
+        }
+        if (standard.note) {
+          var note = document.createElement('p');
+          note.className = 'std-note';
+          note.textContent = standard.note;
+          item.appendChild(note);
+        }
+        block.appendChild(item);
+      });
+      box.appendChild(block);
+    });
+  }
+
+  function fillReportOptions(templates) {
+    var select = document.querySelector('#screen-submit [name="report_demo"]');
+    if (!select) return;
+    while (select.options.length > 1) select.remove(1);
+    templates.forEach(function (template) {
+      var report = template.report_demo;
+      if (!report) return;
+      var option = document.createElement('option');
+      option.value = report.id;
+      var labels = Array.isArray(report.labels) ? report.labels.join('，') : '';
+      option.textContent = template.label + '演示报告（' + labels + '）';
+      select.appendChild(option);
+    });
+  }
+
+  async function loadDemoCatalog() {
+    var box = document.getElementById('standardsCatalog');
+    try {
+      var response = await fetch('/api/demo/templates', { cache: 'no-store' });
+      var payload = await response.json();
+      if (!response.ok || !payload || !Array.isArray(payload.templates)) {
+        box.textContent = '标准目录没有加载成功。';
+        return;
+      }
+      demoCatalog = payload;
+      renderStandards(payload.templates);
+      fillReportOptions(payload.templates);
+    } catch (err) {
+      box.textContent = '标准目录没有加载成功。';
+    }
+  }
+
+  async function refreshMatch() {
+    var input = document.querySelector('#screen-submit [name="standard"]');
+    var status = document.getElementById('matchStatus');
+    var standard = input ? input.value.trim() : '';
+    currentMatch = null;
+    setCategoryVisibility(null);
+    status.hidden = false;
+    if (!standard) {
+      status.textContent = '请先填写执行标准。匹配到已核对类目后，才会展开该类目字段。';
+      return;
+    }
+    var response;
+    try {
+      response = await fetch('/api/demo/match?standard=' + encodeURIComponent(standard), { cache: 'no-store' });
+    } catch (err) {
+      status.textContent = '标准目录暂时读不到。这次提交不会写入类目申报。';
+      return;
+    }
+    var payload = null;
+    try {
+      payload = await response.json();
+    } catch (err) {
+      payload = null;
+    }
+    if (!response.ok || !payload) {
+      status.textContent = '标准目录暂时读不到。这次提交不会写入类目申报。';
+      return;
+    }
+    var listed = payload.standard || {};
+    if (payload.category_id && listed.check === '已核对') {
+      currentMatch = payload;
+      setCategoryVisibility(payload.category_id);
+      status.textContent = '已匹配类目：' + payload.category_label + '。标准号 ' + listed.number + '，名称 ' + listed.name + '。核对结果 ' + listed.check + '。';
+      return;
+    }
+    status.textContent = '未展开类目字段。核对结果：' + (listed.check || '待确认') + '。' + (listed.note || '');
+  }
+
+  async function applyTemplate(templateId) {
+    if (!demoCatalog || !Array.isArray(demoCatalog.templates)) {
+      document.getElementById('matchStatus').hidden = false;
+      document.getElementById('matchStatus').textContent = '标准目录还没有加载，模板暂时不能填入。';
+      return;
+    }
+    var template = null;
+    demoCatalog.templates.forEach(function (item) {
+      if (item.id === templateId) template = item;
+    });
+    if (!template || !template.prefill) return;
+    document.querySelectorAll('#demoTemplates [data-template]').forEach(function (chip) {
+      chip.classList.toggle('on', chip.getAttribute('data-template') === templateId);
+    });
+    Object.keys(template.prefill).forEach(function (name) {
+      var field = document.querySelector('#screen-submit [name="' + name + '"]');
+      if (field) field.value = template.prefill[name];
+    });
+    var report = document.querySelector('#screen-submit [name="report_demo"]');
+    if (report) report.value = '';
+    await refreshMatch();
+  }
 
   function authHeaders() {
     var token = document.getElementById('token').value.trim();
@@ -516,8 +795,11 @@
       });
       var statusCell = document.createElement('td');
       var badge = document.createElement('span');
+      var statusText = { pending: '待审核', approved: '已通过' };
       badge.className = 'badge ' + (product.review_status === 'approved' ? 'done' : 'wait');
-      badge.textContent = product.review_status == null ? '' : String(product.review_status);
+      badge.textContent = product.review_status == null
+        ? ''
+        : (statusText[product.review_status] || String(product.review_status));
       statusCell.appendChild(badge);
       tr.appendChild(statusCell);
       tbody.appendChild(tr);
@@ -567,11 +849,37 @@
     errorEl.hidden = true;
     okEl.textContent = '';
     errorEl.textContent = '';
+    await refreshMatch();
+    if (currentMatch && currentMatch.category_id === 'garbage_bag') {
+      ['material', 'size', 'weight', 'fabric', 'thickness'].forEach(function (name) {
+        var legacy = document.querySelector('#screen-submit [name="' + name + '"]');
+        if (legacy && !String(legacy.value || '').trim()) {
+          legacy.value = '演示占位，不作为垃圾袋核验项';
+        }
+      });
+    }
     var body = {};
     Object.keys(FIELD_MAP).forEach(function (formName) {
       var field = document.querySelector('#screen-submit [name="' + formName + '"]');
       body[FIELD_MAP[formName]] = field ? field.value : '';
     });
+    if (currentMatch && currentMatch.category_id) {
+      var params = {};
+      (currentMatch.fields || []).forEach(function (field) {
+        var input = document.querySelector('#screen-submit [name="' + field.form + '"]');
+        params[field.key] = input ? input.value : '';
+      });
+      var claimsField = document.querySelector('#screen-submit [name="claims"]');
+      body.demo_declaration = {
+        category_id: currentMatch.category_id,
+        claims: claimsField ? claimsField.value : '',
+        category_params: params
+      };
+      var reportField = document.querySelector('#screen-submit [name="report_demo"]');
+      if (reportField && reportField.value) {
+        body.demo_declaration.report_demo_id = reportField.value;
+      }
+    }
     submitBtn.disabled = true;
     try {
       var response;
@@ -611,7 +919,15 @@
   document.getElementById('reloadList').addEventListener('click', loadProducts);
   document.getElementById('submitBtn').addEventListener('click', submitProduct);
   document.getElementById('token').addEventListener('change', loadProducts);
+  document.getElementById('matchStandard').addEventListener('click', refreshMatch);
+  document.querySelector('#screen-submit [name="standard"]').addEventListener('change', refreshMatch);
+  document.getElementById('demoTemplates').addEventListener('click', function (event) {
+    var button = event.target.closest('[data-template]');
+    if (!button) return;
+    applyTemplate(button.getAttribute('data-template'));
+  });
   loadProducts();
+  loadDemoCatalog();
 </script>
 </body>
 </html>

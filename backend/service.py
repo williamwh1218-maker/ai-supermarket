@@ -146,6 +146,26 @@ def _clean_note(body: dict) -> str | None:
 DECLARATION_KEYS = ("category_id", "claims", "category_params", "report_demo_id")
 
 
+def _report_provision_status(report: dict | None) -> str:
+    if report:
+        return "商家已提供"
+    return "商家未提供"
+
+
+def _read_demo_form(body: dict) -> bool:
+    """New merchant form sets demo_form when a template is in use.
+
+    Old clients omit the field. Their requests stay valid without a category.
+    """
+
+    if "demo_form" not in body or body["demo_form"] is None:
+        return False
+    flag = body["demo_form"]
+    if isinstance(flag, bool):
+        return flag
+    raise ApiError(400, "validation_error", "字段 demo_form 必须是布尔值")
+
+
 def _clean_declaration(body: dict, execution_standard: str) -> dict | None:
     if "demo_declaration" not in body or body["demo_declaration"] is None:
         return None
@@ -208,6 +228,7 @@ def _clean_declaration(body: dict, execution_standard: str) -> dict | None:
         "verification_target": ["执行标准", "商品类目", "类目专属参数", "声明"],
         "report_required_for_verification": False,
         "verification_creates_detection": False,
+        "report_provision_status": _report_provision_status(report),
     }
 
 
@@ -229,6 +250,7 @@ def _declaration_from_row(row: sqlite3.Row) -> dict:
         "verification_target": ["执行标准", "商品类目", "类目专属参数", "声明"],
         "report_required_for_verification": False,
         "verification_creates_detection": False,
+        "report_provision_status": _report_provision_status(report),
     }
 
 
@@ -284,7 +306,14 @@ def _insert_declaration(connection: sqlite3.Connection, product_id: int, declara
 
 def create_product(connection: sqlite3.Connection, merchant_id: str, body: dict) -> dict:
     fields = _clean_product_fields(body)
+    demo_form = _read_demo_form(body)
     declaration = _clean_declaration(body, fields["standard"])
+    if demo_form and declaration is None:
+        raise ApiError(
+            400,
+            "validation_error",
+            "执行标准未匹配到已核对类目，不能作为无类目商品提交",
+        )
     now = utc_now()
     with transaction(connection):
         cursor = connection.execute(

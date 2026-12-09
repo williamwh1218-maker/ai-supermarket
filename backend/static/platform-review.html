@@ -275,7 +275,8 @@
           <h3 class="subhead">商家申报（本次核验对象）</h3>
           <p class="hint" id="declarationNote"></p>
           <table class="kv" id="declarationTable"></table>
-          <h3 class="subhead">原有商品字段</h3>
+          <h3 class="subhead">商品表字段</h3>
+          <p class="hint">这里是商品表里的原有字段。垃圾袋的布料字段不作为核验材料。核验看上面的类目申报。</p>
           <table class="kv" id="detailTable"></table>
         </div>
         <div class="verify-bar">
@@ -315,6 +316,33 @@
     ['wet_thickness', '湿水后厚度'],
     ['standard', '对应执行标准']
   ];
+  var CLOTH_ONLY_FIELDS = ['weight', 'fabric', 'wet_thickness'];
+  var CLOTH_PARAM_KEYS = ['material', 'dimensions', 'weight', 'fabric', 'wet_thickness'];
+
+  function isClothPlaceholder(value) {
+    var text = value == null ? '' : String(value);
+    return text.indexOf('演示占位') !== -1 || text.indexOf('不作为垃圾袋核验项') !== -1 || text.indexOf('不作为核验材料') !== -1;
+  }
+
+  function detailFieldsFor(product) {
+    var categoryId = product && product.declaration && product.declaration.category_id;
+    return FIELDS.filter(function (pair) {
+      var value = product ? product[pair[0]] : '';
+      if (isClothPlaceholder(value)) return false;
+      if (categoryId === 'garbage_bag' && CLOTH_ONLY_FIELDS.indexOf(pair[0]) !== -1) return false;
+      return true;
+    });
+  }
+
+  function visibleCategoryParams(declaration) {
+    var params = declaration && Array.isArray(declaration.category_params) ? declaration.category_params : [];
+    return params.filter(function (param) {
+      if (!param) return false;
+      if (isClothPlaceholder(param.value)) return false;
+      if (declaration.category_id === 'garbage_bag' && CLOTH_PARAM_KEYS.indexOf(param.key) !== -1) return false;
+      return true;
+    });
+  }
 
   var pendingItems = [];
   var selectedId = null;
@@ -411,7 +439,9 @@
       note.textContent = '这件商品没有单独的类目申报。原有字段仍可审核通过。通过不是检测结论。';
       return;
     }
-    note.textContent = '平台核验下面这些商家申报。核验通过不是检测结论。';
+    note.textContent = declaration.category_id === 'garbage_bag'
+      ? '平台核验垃圾袋类目字段。布料占位不作为核验材料。核验通过不是检测结论。'
+      : '平台核验下面这些商家申报。核验通过不是检测结论。';
     addGroup(table, '标准');
     addRow(table, '执行标准', declaration.execution_standard);
     addRow(table, '标准号', declaration.standard_number);
@@ -422,9 +452,9 @@
     addGroup(table, '类目');
     addRow(table, '商品类目', declaration.category_label);
     addRow(table, '演示标记', declaration.demo_tag);
-    var params = Array.isArray(declaration.category_params) ? declaration.category_params : [];
-    if (params.length) addGroup(table, '类目参数');
-    params.forEach(function (param) {
+    var visibleParams = visibleCategoryParams(declaration);
+    if (visibleParams.length) addGroup(table, '类目参数');
+    visibleParams.forEach(function (param) {
       addRow(table, param && param.label ? param.label : '类目参数', param ? param.value : '');
     });
     addGroup(table, '声明');
@@ -463,7 +493,7 @@
     showReport(product);
     var table = document.getElementById('detailTable');
     table.replaceChildren();
-    FIELDS.forEach(function (pair) {
+    detailFieldsFor(product).forEach(function (pair) {
       var tr = document.createElement('tr');
       var keyCell = document.createElement('td');
       keyCell.className = 'k';

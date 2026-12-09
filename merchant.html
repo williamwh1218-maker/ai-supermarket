@@ -252,7 +252,7 @@
     <div class="content">
 
       <section id="screen-list" class="screen">
-        <p class="lead">本页为界面示意，不接真实账号、真实检测、真实结算，不向商家下传真实订单。本页只做商家持有商品的总览，不必写太完整，只要能认出是哪款。本页状态用「已核验」「未核验」。核验状态页上的「核验结果已出具」「新商品，待检验」以及抽检规则这次不改。</p>
+        <p class="lead">本页为界面示意，不接真实账号、真实检测、真实结算，不向商家下传真实订单。本页只做商家持有商品的总览。核验状态和报告提供状态分开看。平台核验商品参数。报告由商家自主提供，平台只展示。没有报告也可以核验通过。</p>
         <div class="card">
           <h2>商品列表</h2>
           <div class="body">
@@ -264,7 +264,7 @@
             <table class="grid">
               <thead>
                 <tr>
-                  <th>品牌</th><th>品名</th><th>数量</th><th>规格</th><th>状态</th>
+                  <th>品牌</th><th>品名</th><th>数量</th><th>规格</th><th>核验状态</th><th>报告提供状态</th>
                 </tr>
               </thead>
               <tbody>
@@ -274,6 +274,7 @@
                   <td>5片/袋</td>
                   <td>30 × 30 cm</td>
                   <td><span class="badge done">已核验</span></td>
+                  <td><span class="badge done">商家已提供</span></td>
                 </tr>
                 <tr data-status="unverified">
                   <td>示意品牌乙</td>
@@ -281,6 +282,7 @@
                   <td>5片/袋</td>
                   <td>干态 19 × 17.5 × 0.2 cm</td>
                   <td><span class="badge wait">未核验</span></td>
+                  <td><span class="badge wait">商家未提供</span></td>
                 </tr>
               </tbody>
             </table>
@@ -315,8 +317,9 @@
           <div class="card">
             <h2>本页规则提示</h2>
             <ul class="rules">
-              <li>信息审核通过即可上架并标待检验。</li>
-              <li>改规格、配方或关键信息要重新审核、重新标待检验。</li>
+              <li>平台核验商家提交的商品参数。核验通过不是检测结论，也不表示商品合格。</li>
+              <li>检测报告由商家自主提供，平台只展示。没有报告也可以核验通过。</li>
+              <li>核验状态和报告提供状态分开记录。</li>
             </ul>
           </div>
           <div class="actions">
@@ -327,50 +330,39 @@
       </section>
 
       <section id="screen-verify" class="screen">
-        <p class="lead">本页为界面示意，不接真实检测、真实报告、真实抽检。检测进度和结论仅用于界面示意。</p>
+        <p class="lead">本页为界面示意，不接真实检测。核验状态表示平台是否核过商品参数。报告提供状态表示商家有没有附上报告。两件事分开看。没有报告也可以核验通过。平台只展示商家提供的报告。核验通过不是检测结论，也不表示商品合格。</p>
         <div class="duo">
           <div class="card">
-            <h2>甲商品核验详情 <span class="badge done" style="margin-left:8px;">核验结果已出具</span></h2>
+            <h2>甲商品 <span class="badge done" style="margin-left:8px;">已通过</span></h2>
             <div class="body">
               <table class="kv">
                 <tr><td class="k">商品名称</td><td class="v">超细纤维清洁布</td></tr>
-                <tr><td class="k">状态徽章</td><td class="v"><span class="badge done">核验结果已出具</span></td></tr>
-                <tr><td class="k">检测报告编号</td><td class="v">XXX</td></tr>
-                <tr><td class="k">检测机构</td><td class="v">XXX</td></tr>
-                <tr><td class="k">检测时间</td><td class="v">XXX</td></tr>
-                <tr><td class="k">核验结果</td><td class="v">送检样品的材质与所填信息一致；吸水性能达到对应执行标准要求</td></tr>
-                <tr><td class="k">补充说明</td><td class="v">重量、面料、湿水后厚度、尺寸本次没有检测；这些填写的是示意商品信息，不是检测结果。长期反复使用后的耐用次数，本次未测。</td></tr>
+                <tr><td class="k">核验状态</td><td class="v"><span class="badge done">已通过</span></td></tr>
+                <tr><td class="k">报告提供状态</td><td class="v"><span class="badge done">商家已提供</span></td></tr>
+                <tr><td class="k">报告来源</td><td class="v">模拟资料。商家提供 · 平台仅展示。不是检测结论。</td></tr>
               </table>
             </div>
           </div>
           <div class="card">
-            <h2>乙商品核验详情 <span class="badge wait" style="margin-left:8px;">新商品，待检验</span></h2>
+            <h2>乙商品 <span class="badge wait" style="margin-left:8px;">待核验</span></h2>
             <div class="body">
               <table class="kv">
                 <tr><td class="k">商品名称</td><td class="v">干态木浆棉抹布</td></tr>
-                <tr><td class="k">状态徽章</td><td class="v"><span class="badge wait">新商品，待检验</span></td></tr>
-                <tr><td class="k">检测报告编号</td><td class="v">尚未出具</td></tr>
-                <tr><td class="k">检测机构</td><td class="v">尚未出具</td></tr>
-                <tr><td class="k">检测时间</td><td class="v">尚未出具</td></tr>
-                <tr><td class="k">说明</td><td class="v">该商品为新商品，待检验。信息审核已通过，不等于已经抽检。抽检结果尚未出具，实际性能与商家所说是否一致，目前不知道</td></tr>
-                <tr><td class="k">补充说明</td><td class="v">卡片和参数里的材质、尺寸、面料、湿水后厚度、重量均为示意商品信息，不是检测结果</td></tr>
+                <tr><td class="k">核验状态</td><td class="v"><span class="badge wait">待核验</span></td></tr>
+                <tr><td class="k">报告提供状态</td><td class="v"><span class="badge wait">商家未提供</span></td></tr>
+                <tr><td class="k">说明</td><td class="v">没有报告也可以核验通过。核验状态和报告提供状态分开看。平台只展示商家提供的报告。</td></tr>
               </table>
             </div>
           </div>
         </div>
         <div class="card">
-          <h2>抽检与上架规则</h2>
+          <h2>核验与报告</h2>
           <ul class="rules">
-            <li>信息审核通过即可上架并标待检验。</li>
-            <li>一个月内抽检。</li>
-            <li>抽检不是上架前强制检测，也不是成交前必经步骤。</li>
-            <li>「新商品，待检验」可以上架、可以成交。</li>
-            <li>达不到对应国家执行标准不能上架。</li>
-            <li>改规格、配方或关键信息要重新审核、重新标待检验。</li>
-            <li>第一阶段抽检费用由平台承担。</li>
-            <li>抽检不合格按合同约定处理，不写成行政处罚，也不把处罚当收入，本页不展开细则。</li>
-            <li>覆盖范围和更细的合同责任仍待确定，不能承诺每款都已检测。</li>
-            <li>信息审核不等于已经抽检。</li>
+            <li>平台核验商家提交的商品参数。</li>
+            <li>检测报告由商家自主提供，平台只展示。</li>
+            <li>没有报告也可以核验通过。</li>
+            <li>核验状态和报告提供状态分开记录。</li>
+            <li>核验通过不是检测结论，也不表示商品合格。</li>
           </ul>
         </div>
         <div class="actions">

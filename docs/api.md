@@ -29,7 +29,9 @@ python3 -m backend.server --db data/supermarket.sqlite --host 127.0.0.1 --port 8
 
 运营选品页仍是 `http://127.0.0.1:8080/operator/select`。页面只根据列表里的 `selected_at` 禁用「选品」按钮。`GET /api/products/selection` 和 `POST /api/platform/products/{id}/select` 的字段与调用方式和原来相同，不返回类目申报。
 
-商家后台页：`http://127.0.0.1:8080/merchant`。默认令牌是 `local-test-merchant`。商品提报表单把页面字段 `qty`、`spec`、`source`、`size`、`thickness` 分别提交为 `quantity`、`specification`、`source_statement`、`dimensions`、`wet_thickness`，其余字段按 API 原名提交。成功后页面显示返回的商品编号和 `pending` 状态，并重新请求 `GET /api/merchant/products`。列表只显示当前令牌对应商家的商品。401、403、400 以及服务不可用时只显示错误，不显示成功。核验状态、订单列表仍是界面示意。顾客侧静态原型（`index.html`、`select-layout.html` 等）仍然不接这个 API。
+商家后台页：`http://127.0.0.1:8080/merchant`。默认令牌是 `local-test-merchant`。商品提报表单把页面字段 `qty`、`spec`、`source`、`size`、`thickness` 分别提交为 `quantity`、`specification`、`source_statement`、`dimensions`、`wet_thickness`，其余字段按 API 原名提交。成功后页面显示返回的商品编号和 `pending` 状态，并重新请求 `GET /api/merchant/products`。列表只显示当前令牌对应商家的商品。401、403、400 以及服务不可用时只显示错误，不显示成功。核验状态页用同一份商品数据分开显示核验状态和报告提供状态。没有报告也可以核验通过。订单列表仍是界面示意。顾客侧静态原型（`index.html`、`select-layout.html` 等）仍然不接这个 API。
+
+新版提报表单在选中演示模板后会带 `demo_form: true`。这时执行标准必须匹配已核对类目，并写入对应的 `demo_declaration`。标准改成未知或待确认后，不能带着旧类目字段提交，也不能作为无类目商品提交。不带 `demo_form` 的旧请求仍可以不带类目申报。运营选品接口不读取这个字段。
 
 平台审核页：`http://127.0.0.1:8080/platform/review`。默认令牌是 `local-test-reviewer`。页面请求 `GET /api/platform/products?status=pending`，点击「通过」后请求 `POST /api/platform/products/{id}/approve`，请求体为 `{}`。成功后显示商品编号和 `approved`，并重新加载待审核列表，该商品不再出现在待审核列表。审核通过的商品仍会出现在运营选品接口里，但演示首页不提供该入口。缺少令牌、令牌无法识别、角色不对、重复通过，以及服务不可用时，只显示错误，不显示成功。重复通过时页面显示接口返回的冲突说明，不新增审核记录。本页不提供驳回。根目录 `platform-review-layout.html` 仍是界面示意，不接这个 API。
 
@@ -162,6 +164,8 @@ python3 -m unittest discover -s tests -t . -v
 ```
 
 `report_demo_id` 可以省略。服务端只用商品里的 `standard` 做匹配，不接受客户端自己写的核对结果。标准对不上类目时返回 `400`，不插入商品。报告内容由服务端按演示目录抄入，并固定带上那两句标注。
+
+新版提报表单在选中演示模板后提交时带 `demo_form: true`。这时必须有匹配上的 `demo_declaration`。执行标准改成未知或待确认后，带着旧类目字段会返回 `400`，不带类目申报也会返回 `400`，都不会插入商品。不带 `demo_form` 的旧请求仍可以不写类目申报。`declaration.report_provision_status` 为「商家已提供」或「商家未提供」，和商品的 `review_status` 分开。
 
 商家读取和待审列表里的商品会多一个 `declaration`。没有申报时为 null。审核通过接口和选品接口的商品对象不带这个字段。`product_reviews.decision` 仍只是 `approved`，不会变成检测结论。
 
